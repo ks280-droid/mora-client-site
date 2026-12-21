@@ -1,0 +1,77 @@
+// The savings method. Same steps as scripts/savings.py, which the tests compare it with.
+window.RS = window.RS || {};
+(() => {
+  const TOP_HOURS = 3, WINDOW = 360, FLAG = 0.01, CAP = 5000, FIXED = [11, 16];
+  const cache = {};
+  const get = (u) => cache[u] || (cache[u] = fetch(u).then((r) => { if (!r.ok) throw new Error(u + " " + r.status); return r.json(); }).catch((e) => { delete cache[u]; throw e; }));
+  const risk = () => get("data/risk.json");
+
+  /** price(utcMinute) for one zone, loading only the years needed. File: {start: UTC minute, p: $/MWh x 100}. */
+  async function prices(zone, fromUtc, toUtc) {
+    const have = (await risk()).price_years, y = (u) => new Date((u - 360) * 60000).getUTCFullYear(), files = [];
+    for (let k = y(fromUtc); k <= y(toUtc); k++) if (have.includes(k)) files.push(await get(`data/prices/${zone}_${k}.json`));
+    return (u) => { for (const f of files) { const i = (u - f.start) / 15; if (i >= 0 && i < f.p.length) return f.p[i] / 100; } return null; };
+  }
+
+  /** The month's riskiest hours: up to three hour-endings with the highest emergency chance above zero. */
+  const topHours = (eea) => eea.map((v, i) => [v, i + 1]).filter((x) => x[0] > 0).sort((a, b) => b[0] - a[0] || a[1] - b[1]).slice(0, TOP_HOURS).map((x) => x[1]).sort((a, b) => a - b);
+
+  /** Everything is worked out for moving 100% of risk-hour usage; the page multiplies by the chosen share. */
+  function analyse(meter, price, months) {
+    const by = {}, days = {}; let noPrice = 0;
+    for (const r of meter.readings) {
+      const p = price(r.utc), date = RS.parse.wallDate(r.wall), month = date.slice(0, 7);
+      if (p == null || !months[month]) { noPrice++; continue; }
+      const he = Math.floor((r.wall % 1440) / 60) + 1;
+      const m = by[month] || (by[month] = { month, risk: topHours(months[month].eea), kwh: 0, cost: 0, riskKwh: 0, riskCost: 0, saved: 0, days: new Set(), kw: Array(24).fill(0), px: Array(24).fill(0), n: Array(24).fill(0) });
+      m.days.add(date); m.kwh += r.kwh; m.cost += (r.kwh * p) / 1000;
+      m.kw[he - 1] += r.kwh * 4; m.px[he - 1] += p; m.n[he - 1]++;
+      const isRisk = m.risk.includes(he); if (isRisk) { m.riskKwh += r.kwh; m.riskCost += (r.kwh * p) / 1000; }
+      (days[date] || (days[date] = { month, rows: [] })).rows.push({ utc: r.utc, kwh: r.kwh, p, he, isRisk });
+    }
+    const fixed = Object.fromEntries(FIXED.map((h) => [h, 0]));
+    for (const d of Object.values(days)) {
+      const src = d.rows.filter((x) => x.isRisk), dst = d.rows.filter((x) => !x.isRisk);
+      for (const s of src) {
+        const near = dst.filter((x) => Math.abs(x.utc - s.utc) <= WINDOW).map((x) => x.p).sort((a, b) => a - b).slice(0, 4);
+        if (near.length) by[d.month].saved += (s.kwh * (s.p - near.reduce((a, b) => a + b, 0) / near.length)) / 1000;
+      }
+      for (const h of FIXED) { const t = d.rows.filter((x) => x.he === h); if (t.length) { const a = t.reduce((q, x) => q + x.p, 0) / t.length; for (const s of src) fixed[h] += (s.kwh * (s.p - a)) / 1000; } }
+    }
+    const list = Object.values(by).sort((a, b) => (a.month < b.month ? -1 : 1));
+    for (const m of list) { m.days = m.days.size; m.kw = m.kw.map((v, i) => (m.n[i] ? v / m.n[i] : 0)); m.px = m.px.map((v, i) => (m.n[i] ? v / m.n[i] : 0)); }
+    return { months: list, fixed, noPrice, total: sum(list) };
+  }
+  const sum = (list) => list.reduce((t, m) => { for (const k of ["kwh", "cost", "riskKwh", "riskCost", "saved"]) t[k] += m[k]; return t; }, { kwh: 0, cost: 0, riskKwh: 0, riskCost: 0, saved: 0 });
+
+  /** Several sites as one. */
+  function combine(results) {
+    const by = {};
+    for (const r of results) for (const m of r.months) {
+      const t = by[m.month] || (by[m.month] = { month: m.month, risk: m.risk, kwh: 0, cost: 0, riskKwh: 0, riskCost: 0, saved: 0, days: 0, kw: Array(24).fill(0), pxn: Array(24).fill(0), px: Array(24).fill(0) });
+      for (const k of ["kwh", "cost", "riskKwh", "riskCost", "saved"]) t[k] += m[k];
+      t.days = Math.max(t.days, m.days);
+      m.kw.forEach((v, i) => { t.kw[i] += v; t.px[i] += m.px[i]; t.pxn[i]++; });
+    }
+    const list = Object.values(by).sort((a, b) => (a.month < b.month ? -1 : 1));
+    for (const m of list) m.px = m.px.map((v, i) => v / m.pxn[i]);
+    return { months: list, total: sum(list), noPrice: results.reduce((a, r) => a + r.noPrice, 0), fixed: Object.fromEntries(FIXED.map((h) => [h, results.reduce((a, r) => a + r.fixed[h], 0)])) };
+  }
+
+  /** This month and the next two, from the newest ERCOT outlook. Load for the stress case: same calendar month, else the latest month. */
+  function outlook(months, now, result) {
+    const y = now.getFullYear(), m = now.getMonth(), out = [];
+    for (let i = 0; i < 3; i++) {
+      const d = new Date(y, m + i, 1), key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`, r = months[key];
+      if (!r) { out.push({ month: key }); continue; }
+      const peak = Math.max(...r.eea), flags = r.eea.map((v, j) => (v >= FLAG ? j + 1 : 0)).filter(Boolean), o = { month: key, tier: r.tier, peak, peakHe: r.eea.indexOf(peak) + 1, flags };
+      if (result && result.months.length) {
+        const same = result.months.filter((x) => x.month.slice(5) === key.slice(5)).pop(), use = same || result.months[result.months.length - 1];
+        o.loadMonth = use.month; o.stress = flags.reduce((a, h) => a + (use.kw[h - 1] / 1000) * CAP, 0);
+      }
+      out.push(o);
+    }
+    return out;
+  }
+  RS.savings = { risk, prices, analyse, combine, outlook, topHours, FIXED };
+})();

@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>How it works | Red Shield Consulting</title>
+<link rel="icon" href="img/icon.png">
+<link rel="stylesheet" href="css/site.css?202612212119">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="wrap bar">
+<a class="brand" href="index.html"><img src="img/logo.png" alt="Red Shield Consulting, home" width="154" height="60"></a>
+<button class="menu" id="menu" aria-expanded="false" aria-controls="nav">Menu</button>
+<nav id="nav" aria-label="Main"><a href="index.html" data-page="index">Home</a><a href="how-it-works.html" data-page="how-it-works" aria-current="page">How it works</a><a href="contact.html" data-page="contact">Contact</a><a class="btn small" href="analyze.html" data-page="analyze">Analyze my usage</a></nav>
+</div></header>
+<main id="main">
+<section class="hero"><div class="wrap narrow"><h1>How it works</h1><p class="lead">We compare what your power cost at the time you used it with what it would have cost a few hours earlier or later.</p>
+<ol class="steps down">
+<li><h3>Read your meter</h3><p>Your file has one reading for every 15 minutes. We check it for gaps, repeated readings and clock changes.</p></li>
+<li><h3>Price every reading</h3><p>We multiply each reading by ERCOT's published real-time price for your load zone in the same 15 minutes.</p></li>
+<li><h3>Find the risk hours</h3><p>Each month, ERCOT publishes how likely every hour of the month's busiest day is to run short of power, based on 10,000 simulations. We take the riskiest hours of each month, up to three.</p></li>
+<li><h3>Move part of that usage</h3><p>We take the share you choose out of those hours and place it in the four cheapest 15-minute periods within six hours, on the same day. You use the same amount of power.</p></li>
+<li><h3>Compare the cost</h3><p>The difference is your estimated saving. For example, moving 1,000 kWh from an hour at 6¢ to an hour at 2¢:</p><p class="sum">1,000 kWh × (6¢ − 2¢) = $40 saved</p></li>
+</ol></div></section>
+<section class="pale"><div class="wrap two"><h2>How far to trust the number</h2><div>
+<div class="ask"><h3>It picks the cheapest times after the fact</h3><p>Nobody can know those times in advance. So we also show what you'd have saved by always moving to the same hour, either 10 to 11 a.m. or 3 to 4 p.m.</p></div>
+<div class="ask"><h3>It assumes you pay the market price</h3><p>If your contract has a fixed price, moving usage saves close to nothing on the energy price.</p></div>
+<div class="ask"><h3>It covers the energy price only</h3><p>Delivery, demand and supplier charges are not included. Moving a lot of load into one hour could raise your peak demand, so plan it with care.</p></div>
+<div class="ask"><h3>The past may not repeat</h3><p>Prices change every year. ERCOT also changed how it sets real-time prices on December 5, 2025.</p></div></div></div></section>
+<section><div class="wrap"><div class="narrow"><h2>Common questions</h2>
+<details><summary>What is a grid emergency?</summary><p>ERCOT runs the Texas grid. When spare power runs low, it declares an Energy Emergency Alert. At the first level, below 2,500 MW, it brings in all available supply. At the second, below 2,000 MW, it asks people to conserve. At the third, below 1,500 MW, it can order controlled outages.</p></details>
+<details><summary>Does a 3% chance mean an outage is likely?</summary><p>No. It means that in about 3 of every 100 simulations of the month's busiest day, spare power ran low enough for an emergency in that hour. ERCOT treats anything up to 10% as low risk.</p></details>
+<details><summary>Why use risk hours and not just the most expensive hours?</summary><p>You can plan for them. ERCOT publishes its outlook about two months ahead, while the most expensive hours are only known afterwards.</p></details>
+<details><summary>What do Normal, Monitor, Watch and Elevated mean?</summary><p>They are our levels, based on the riskiest hour of the month. Normal is under 0.5%, Monitor is 0.5% to 2%, Watch is 2% to 10%, and Elevated is 10% or more, which is ERCOT's own line for elevated risk.</p></details>
+<details><summary>Which load zone am I in?</summary><p>Texas has four main competitive load zones: North, Houston, South and West. Your electricity supplier can confirm yours, and it may be on your bill or contract.</p></details>
+</div>
+<details id="heatBox"><summary>See the risk for every month and hour since January 2024</summary><p>Each cell is the chance of a grid emergency in that hour of the month's busiest day. Cells at 2% or more show the number.</p><div class="scroll"><div class="heat" id="heat"></div></div></details>
+<p class="fine" style="margin-top:28px">Sources: ERCOT Monthly Outlook for Resource Adequacy and ERCOT historical real-time load zone prices. Prices through <span id="through"></span>.</p>
+<div class="actions"><a class="btn" href="analyze.html">Analyze my usage</a></div></div></section>
+
+</main>
+<footer><div class="wrap foot">
+<div><strong>Red Shield Consulting</strong><br>Energy management for Texas businesses</div>
+<div><a href="tel:+15127914283">512-791-4283</a><br><a href="mailto:eric@redshieldenergyservices.com">eric@redshieldenergyservices.com</a></div>
+<p>Savings are estimates from past usage and prices, not a guarantee. They cover the energy price only, not delivery, demand or supplier charges. Red Shield Consulting is not affiliated with ERCOT.</p>
+</div></footer>
+<script src="js/config.js?202612212119"></script><script src="js/parse.js?202612212119"></script><script src="js/savings.js?202612212119"></script><script src="js/sample.js?202612212119"></script><script src="js/charts.js?202612212119"></script><script src="js/report.js?202612212119"></script><script src="js/app.js?202612212119"></script>
+</body>
+</html>
