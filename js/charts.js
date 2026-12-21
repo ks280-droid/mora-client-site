@@ -44,11 +44,11 @@ window.RS = window.RS || {};
     return `<div class="legend">${series.map((s) => `<span><i style="background:${s.color}"></i>${esc(s.name)}</span>`).join("")}</div>` + svg(W, H, label, g);
   }
   const STOPS = [[0, 255, 255, 255], [0.1, 253, 243, 223], [0.2, 249, 217, 140], [0.45, 242, 181, 61], [0.7, 224, 108, 108], [1, 158, 42, 42]];
-  /** Chance of an emergency by month (rows, newest first) and hour. max is shared so every heatmap uses one scale. */
-  function heat(months, keys, max, short, long) {
+  /** Chance of an emergency by month (rows, in the order given) and hour. max is shared so every heatmap uses one scale. */
+  function heat(months, keys, max, short, long, print) {
     const color = (v) => { const t = v / max; let i = 1; while (i < 5 && t > STOPS[i][0]) i++; const [a, b] = [STOPS[i - 1], STOPS[i]], f = (t - a[0]) / (b[0] - a[0]); return `rgb(${[1, 2, 3].map((k) => Math.round(a[k] + (b[k] - a[k]) * f))})`; };
-    return `<div class="scroll"><div class="heatmap"><span class="m"></span>${[...Array(24)].map((_, i) => `<span class="h">${i % 3 ? "" : clock(i)}</span>`).join("")}${keys.map((m) => `<span class="m">${short(m)}</span>` + months[m].eea.map((v, i) => `<span style="background:${color(v)}${v / max > 0.8 ? ";color:#fff" : ""}" data-tip="${long(m)}, ${windows([i + 1])}: ${(v * 100).toFixed(2)}% chance">${v >= 0.02 ? (v * 100 + 1e-9).toFixed(1) : ""}</span>`).join("")).join("")}</div></div>
-<div class="key"><span>0%</span><i style="background:linear-gradient(90deg,${STOPS.map(([t, ...c]) => `rgb(${c}) ${t * 100}%`).join(",")})"></i><span>${(max * 100).toFixed(1)}% chance. Values of 2% or more are printed.</span></div>`;
+    return `<div class="scroll"><div class="heatmap"><span class="m"></span>${[...Array(24)].map((_, i) => `<span class="h">${i % 3 ? "" : clock(i)}</span>`).join("")}${keys.map((m) => `<span class="m">${short(m)}</span>` + months[m].eea.map((v, i) => `<span style="background:${color(v)}${v / max > 0.8 ? ";color:#fff" : ""}" data-tip="${long(m)}, ${windows([i + 1])}: ${(v * 100).toFixed(2)}% chance">${v >= print ? (v * 100 + 1e-9).toFixed(1) : ""}</span>`).join("")).join("")}</div></div>
+<div class="key"><span>0%</span><i style="background:linear-gradient(90deg,${STOPS.map(([t, ...c]) => `rgb(${c}) ${t * 100}%`).join(",")})"></i><span>${(max * 100).toFixed(1)}% chance. Values of ${print * 100}% or more are printed.</span></div>`;
   }
   /** Two bars: what the moved load cost, and what it would have cost. */
   function compare(before, after, usd) {

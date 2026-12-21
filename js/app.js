@@ -22,19 +22,26 @@ window.RS = window.RS || {};
   if ($("through")) S.risk().then((r) => ($("through").textContent = dateText(r.prices_through)));
 
   if ($("heat")) S.risk().then((r) => {
-    const all = Object.keys(r.months).sort().reverse(), ms = all.slice(0, +$("heat").dataset.months || all.length), max = Math.max(...all.flatMap((m) => r.months[m].eea));
-    $("heat").innerHTML = Ch.heat(r.months, ms, max, short, monthName);
-    const peak = {}; let n = 0; for (const m of ms) { const e = r.months[m].eea, top = Math.max(...e); if (top > 0) { n++; const h = e.indexOf(top) + 1; peak[h] = (peak[h] || 0) + 1; } }
-    const [h, k] = Object.entries(peak).sort((a, b) => b[1] - a[1])[0];
-    $("heatTitle").textContent = `Grid risk peaked most often from ${Ch.windows([+h])}, in ${k} of ${n} monthly outlooks`;
-    const box = $("heat").querySelector(".scroll"), cell = box.querySelectorAll(".h")[h - 1]; if (box.scrollWidth > box.clientWidth) box.scrollLeft = cell.offsetLeft - box.offsetLeft - 78 - (box.clientWidth - 78) / 2; // on a phone, open on that hour
+    const all = Object.keys(r.months).sort().reverse(), max = Math.max(...all.flatMap((m) => r.months[m].eea)), t = new Date(), now = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}`;
+    const from = all.filter((m) => m >= now), ahead = from.length ? from : all.slice(0, 3), range = (ms) => (ms.length > 1 ? `${monthName(ms[ms.length - 1])} to ${monthName(ms[0])}` : monthName(ms[0]));
+    $("heatSpan").innerHTML = `<option value="ahead">${range(ahead)}</option><option value="all">All months, ${range(all)}</option>`;
+    const top = (m) => { const e = r.months[m].eea, v = Math.max(...e); return { m, v, h: e.indexOf(v) + 1 }; }, names = (a) => (a.length > 1 ? a.slice(0, -1).join(", ") + " and " + a[a.length - 1] : a[0]);
+    const draw = () => {
+      const next = $("heatSpan").value === "ahead", ms = next ? ahead : all, tops = ms.map(top).filter((x) => x.v > 0), count = {}; for (const x of tops) count[x.h] = (count[x.h] || 0) + 1;
+      const [h, k] = Object.entries(count).sort((a, b) => b[1] - a[1])[0] || [20, 0], high = tops.reduce((a, b) => (b.v > a.v ? b : a), { v: 0 });
+      // the near view has few rows, so they are taller and print smaller values; the colours keep one scale in both views
+      $("heat").innerHTML = Ch.heat(r.months, next ? [...ms].reverse() : ms, max, short, monthName, next ? 0.005 : 0.02); $("heat").classList.toggle("near", next);
+      $("heatTitle").textContent = !tops.length ? "No hour shows a risk of a grid emergency" : !next ? `Grid risk peaked most often from ${Ch.windows([+h])}, in ${k} of ${tops.length} monthly outlooks` : k === ms.length ? `Grid risk peaks from ${Ch.windows([+h])} in ${names([...ms].reverse().map((m) => MN[+m.slice(5) - 1]))}` : `Grid risk ahead is highest from ${Ch.windows([high.h])} in ${monthName(high.m)}, at ${(high.v * 100).toFixed(1)}%`;
+      $("heatSource").textContent = `Source: ERCOT Monthly Outlook for Resource Adequacy, ${range(ms)}. Local time.`;
+      const box = $("heat").querySelector(".scroll"), cell = box.querySelectorAll(".h")[h - 1]; if (box.scrollWidth > box.clientWidth) box.scrollLeft = cell.offsetLeft - box.offsetLeft - 78 - (box.clientWidth - 78) / 2; // on a phone, open on that hour
+    };
     $("heatText").textContent = "Each cell is the grid operator's estimated chance of an energy emergency in that hour of the month's peak-load day. Businesses with flexible load can plan around these hours.";
-    $("heatSource").textContent = `Source: ERCOT Monthly Outlook for Resource Adequacy, ${monthName(ms[ms.length - 1])} to ${monthName(ms[0])}. Local time.`;
+    $("heatSpan").onchange = draw; draw();
   });
 
   if ($("ticker") || $("daChart")) fetch("data/market.json").then((r) => r.json()).then((d) => {
     const last = d.days[d.days.length - 1], year = `${monthName(d.year[0])} to ${monthName(d.year[1])}`;
-    if ($("ticker")) { $("ticker").innerHTML = `<span>${d.id} real-time price, $ per MWh, average for ${dateText(last)}</span>${zones.map((z) => `<span>${Z[z][0]}<b>${d2(d.zones[z].rt.daily.at(-1))}</b></span>`).join("")}<a href="market.html?202612212144">Market data</a>`; return; }
+    if ($("ticker")) { $("ticker").innerHTML = `<span>${d.id} real-time price, $ per MWh, average for ${dateText(last)}</span>${zones.map((z) => `<span>${Z[z][0]}<b>${d2(d.zones[z].rt.daily.at(-1))}</b></span>`).join("")}<a href="market.html?202612212151">Market data</a>`; return; }
     $("mktName").textContent = d.name; $("mktDate").textContent = dateText(last);
     $("daZone").innerHTML = zones.map((z) => `<option value="${z}">${Z[z][0]}</option>`).join("");
     const width = (id) => Math.max(300, $(id).clientWidth), every = (n, k) => [...Array(n).keys()].filter((i) => i % k === 0 && i + k * 0.4 < n);
@@ -162,13 +169,13 @@ ${s.notes.filter((n) => n.warn).map((n) => `<div class="msg">${esc(n.text)}</div
     box.innerHTML = `<div id="top"></div>
 <div class="tools">${state.results.length > 1 ? `<label>Site<select id="view"><option value="all">All sites</option>${state.results.map((r) => `<option value="${r.site.key}">${esc(r.site.name)}</option>`).join("")}</select></label>` : ""}
 <label>Share of risk-hour usage shifted: <span id="pct"></span><input type="range" id="share" min="5" max="50" step="5"></label></div>
-<div class="actions" style="margin-bottom:44px"><button class="btn" id="pdf">Download PDF report</button><a href="contact.html?202612212144">Discuss these results</a></div>
+<div class="actions" style="margin-bottom:44px"><button class="btn" id="pdf">Download PDF report</button><a href="contact.html?202612212151">Discuss these results</a></div>
 <div class="block"><h2>Cost of the shifted load</h2><div id="cmp" style="max-width:820px;margin:20px 0 12px"></div><p id="range"></p></div>
 <div class="block"><h2 id="dayTitle"></h2><p id="dayText" style="max-width:46em"></p><label style="max-width:240px;margin-bottom:22px">Month<select id="month"></select></label><div class="scroll day" id="day"></div></div>
 <div class="block"><h2>Hours to avoid in the coming months</h2><p>From ERCOT's outlook for the peak-load day of each month.</p><div class="plan" id="plan"></div><p class="fine" id="stress" style="margin-top:18px;max-width:52em"></p></div>
 <div class="block" id="siteBlock"><h2>Results by site</h2><div id="siteTable"></div></div>
 <div class="block"><h2>Results by month</h2><div id="monthTable"></div></div>
-<div class="block"><h2>Basis of the estimate</h2><p id="caveat" style="max-width:46em"></p><ul id="notes" class="fine"></ul><p><a href="methodology.html?202612212144">Read the methodology</a></p></div>`;
+<div class="block"><h2>Basis of the estimate</h2><p id="caveat" style="max-width:46em"></p><ul id="notes" class="fine"></ul><p><a href="methodology.html?202612212151">Read the methodology</a></p></div>`;
     if ($("view")) { $("view").value = state.view; $("view").onchange = (e) => { state.view = e.target.value === "all" ? "all" : +e.target.value; state.month = null; fill(); }; }
     $("share").value = state.share * 100; $("share").oninput = (e) => { state.share = +e.target.value / 100; fill(); };
     $("month").onchange = (e) => { state.month = e.target.value; fill(); };
