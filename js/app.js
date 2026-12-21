@@ -34,7 +34,7 @@ window.RS = window.RS || {};
 
   if ($("ticker") || $("daChart")) fetch("data/market.json").then((r) => r.json()).then((d) => {
     const last = d.days[d.days.length - 1], year = `${monthName(d.year[0])} to ${monthName(d.year[1])}`;
-    if ($("ticker")) { $("ticker").innerHTML = `<span>${d.id} real-time price, $ per MWh, average for ${dateText(last)}</span>${zones.map((z) => `<span>${Z[z][0]}<b>${d2(d.zones[z].rt.daily.at(-1))}</b></span>`).join("")}<a href="market.html">Market data</a>`; return; }
+    if ($("ticker")) { $("ticker").innerHTML = `<span>${d.id} real-time price, $ per MWh, average for ${dateText(last)}</span>${zones.map((z) => `<span>${Z[z][0]}<b>${d2(d.zones[z].rt.daily.at(-1))}</b></span>`).join("")}<a href="market.html?202612212144">Market data</a>`; return; }
     $("mktName").textContent = d.name; $("mktDate").textContent = dateText(last);
     $("daZone").innerHTML = zones.map((z) => `<option value="${z}">${Z[z][0]}</option>`).join("");
     const width = (id) => Math.max(300, $(id).clientWidth), every = (n, k) => [...Array(n).keys()].filter((i) => i % k === 0 && i + k * 0.4 < n);
@@ -162,13 +162,13 @@ ${s.notes.filter((n) => n.warn).map((n) => `<div class="msg">${esc(n.text)}</div
     box.innerHTML = `<div id="top"></div>
 <div class="tools">${state.results.length > 1 ? `<label>Site<select id="view"><option value="all">All sites</option>${state.results.map((r) => `<option value="${r.site.key}">${esc(r.site.name)}</option>`).join("")}</select></label>` : ""}
 <label>Share of risk-hour usage shifted: <span id="pct"></span><input type="range" id="share" min="5" max="50" step="5"></label></div>
-<div class="actions" style="margin-bottom:44px"><button class="btn" id="pdf">Download PDF report</button><a href="contact.html">Discuss these results</a></div>
+<div class="actions" style="margin-bottom:44px"><button class="btn" id="pdf">Download PDF report</button><a href="contact.html?202612212144">Discuss these results</a></div>
 <div class="block"><h2>Cost of the shifted load</h2><div id="cmp" style="max-width:820px;margin:20px 0 12px"></div><p id="range"></p></div>
 <div class="block"><h2 id="dayTitle"></h2><p id="dayText" style="max-width:46em"></p><label style="max-width:240px;margin-bottom:22px">Month<select id="month"></select></label><div class="scroll day" id="day"></div></div>
 <div class="block"><h2>Hours to avoid in the coming months</h2><p>From ERCOT's outlook for the peak-load day of each month.</p><div class="plan" id="plan"></div><p class="fine" id="stress" style="margin-top:18px;max-width:52em"></p></div>
 <div class="block" id="siteBlock"><h2>Results by site</h2><div id="siteTable"></div></div>
 <div class="block"><h2>Results by month</h2><div id="monthTable"></div></div>
-<div class="block"><h2>Basis of the estimate</h2><p id="caveat" style="max-width:46em"></p><ul id="notes" class="fine"></ul><p><a href="methodology.html">Read the methodology</a></p></div>`;
+<div class="block"><h2>Basis of the estimate</h2><p id="caveat" style="max-width:46em"></p><ul id="notes" class="fine"></ul><p><a href="methodology.html?202612212144">Read the methodology</a></p></div>`;
     if ($("view")) { $("view").value = state.view; $("view").onchange = (e) => { state.view = e.target.value === "all" ? "all" : +e.target.value; state.month = null; fill(); }; }
     $("share").value = state.share * 100; $("share").oninput = (e) => { state.share = +e.target.value / 100; fill(); };
     $("month").onchange = (e) => { state.month = e.target.value; fill(); };
