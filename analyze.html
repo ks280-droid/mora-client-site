@@ -6,36 +6,37 @@
 <meta name="robots" content="noindex, nofollow">
 <title>Usage analysis | Red Shield Consulting</title>
 <link rel="icon" href="img/icon.png">
-<link rel="stylesheet" href="css/site.css?202612212151">
+<link rel="stylesheet" href="css/site.css?202612212238">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
 <header class="top"><div class="wrap bar">
-<a class="brand" href="index.html?202612212151"><img src="img/logo.png" alt="Red Shield Consulting, home" width="133" height="52"></a>
+<a class="brand" href="index.html?202612212238"><img src="img/logo.png" alt="Red Shield Consulting, home" width="133" height="52"></a>
 <button class="menu" id="menu" aria-expanded="false" aria-controls="nav">Menu</button>
-<nav id="nav" aria-label="Main"><a href="index.html?202612212151" data-page="index">Home</a><a href="analyze.html?202612212151" data-page="analyze" aria-current="page">Usage analysis</a><a href="market.html?202612212151" data-page="market">Market data</a><a href="services.html?202612212151" data-page="services">Services</a><a href="contact.html?202612212151" data-page="contact">Contact</a></nav>
+<nav id="nav" aria-label="Main"><a href="index.html?202612212238" data-page="index">Home</a><a href="analyze.html?202612212238" data-page="analyze" aria-current="page">Usage analysis</a><a href="market.html?202612212238" data-page="market">Market data</a><a href="services.html?202612212238" data-page="services">Services</a><a href="contact.html?202612212238" data-page="contact">Contact</a></nav>
 </div></header>
 <main id="main">
-<section class="title"><div class="wrap"><h1>Usage analysis</h1><p class="lead">Load 15-minute interval data for one or more sites. The analysis prices each reading at the wholesale real-time price and estimates the value of shifting load out of high-risk hours.</p>
-<p class="asof"><strong>Market:</strong> ERCOT (Texas). For sites in other markets, <a href="contact.html?202612212151">contact us</a>.</p></div></section>
+<section class="title"><div class="wrap"><h1>Usage analysis</h1><p class="lead">Load 15-minute interval data for a property. The analysis prices each reading at the wholesale real-time price and estimates the value of shifting load out of high-risk hours.</p>
+<p class="asof"><strong>Market:</strong> ERCOT (Texas). For properties in other markets, <a href="contact.html?202612212238">contact us</a>.</p></div></section>
 <section class="load"><div class="wrap"><div class="loader">
-<div class="drop" id="drop"><h2>Drop interval files here</h2><p>CSV, XLS or XLSX. Several files can be added together.</p>
-<input type="file" id="file" accept=".csv,.txt,.xls,.xlsx" multiple hidden><button class="btn" id="pick">Choose files</button></div>
+<div class="drop" id="drop"><h2>Upload one file for each property</h2><p>Upload one property at a time. If the file has several meters, they are analyzed together. CSV, XLS or XLSX.</p>
+<input type="file" id="file" accept=".csv,.txt,.xls,.xlsx" hidden><div class="picker"><button class="btn" id="pick" aria-live="polite">Choose a file</button><button class="quiet" id="other" hidden>Choose a different file</button></div></div>
 <div class="aside"><h3>Where to get the file</h3><p>Texas customers can sign in to <a href="https://www.smartmetertexas.com/" target="_blank" rel="noopener">Smart Meter Texas</a> and export 15-minute interval usage as CSV. Data from another source can be entered in <button class="quiet" id="template">our template</button>.</p>
+<h3>Several meters at one property</h3><p>Each meter has its own ID, called an ESIID in Texas. A property can have several, such as one for each building and one for outdoor lights. Put them in one file to get a combined result, with a breakdown by meter. The service address on each bill shows which meters belong to the property.</p>
 <h3>Privacy</h3><p>Files are processed in your browser. Nothing is uploaded.</p>
 <h3>No file to hand</h3><p><button class="quiet" id="sample">Open the sample analysis</button>, which uses invented usage data and actual market prices.</p></div></div>
 <div id="status" role="status" aria-live="polite"></div>
-<div id="sites"></div>
-<div class="actions" id="goRow" hidden><button class="btn" id="go">Run analysis</button><button class="quiet" id="clear">Remove all files</button></div>
+<div id="property"></div>
+<div class="actions" id="goRow" hidden><button class="btn" id="go">Run analysis</button><button class="quiet" id="clear">Remove file</button></div>
 </div></section>
 <div class="wrap" id="results" hidden tabindex="-1"></div>
 
 </main>
 <footer><div class="wrap foot">
 <div><strong>Red Shield Consulting</strong><br>Eric Rothschild<br><a href="tel:+15127914283">512-791-4283</a><br><a href="mailto:eric@redshieldenergyservices.com">eric@redshieldenergyservices.com</a></div>
-<div class="links"><a href="analyze.html?202612212151">Usage analysis</a><a href="market.html?202612212151">Market data</a><a href="methodology.html?202612212151">Methodology</a><a href="services.html?202612212151">Services</a><a href="contact.html?202612212151">Contact</a></div>
+<div class="links"><a href="analyze.html?202612212238">Usage analysis</a><a href="market.html?202612212238">Market data</a><a href="methodology.html?202612212238">Methodology</a><a href="services.html?202612212238">Services</a><a href="contact.html?202612212238">Contact</a></div>
 <p>Savings figures are estimates from past usage and market prices, not a guarantee. They cover the energy price only and exclude delivery, demand and supplier charges. Red Shield Consulting is not affiliated with ERCOT.</p>
 </div></footer>
-<script src="js/config.js?202612212151"></script><script src="js/parse.js?202612212151"></script><script src="js/savings.js?202612212151"></script><script src="js/sample.js?202612212151"></script><script src="js/charts.js?202612212151"></script><script src="js/report.js?202612212151"></script><script src="js/app.js?202612212151"></script>
+<script src="js/config.js?202612212238"></script><script src="js/parse.js?202612212238"></script><script src="js/savings.js?202612212238"></script><script src="js/sample.js?202612212238"></script><script src="js/charts.js?202612212238"></script><script src="js/report.js?202612212238"></script><script src="js/app.js?202612212238"></script>
 </body>
 </html>

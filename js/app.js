@@ -41,7 +41,7 @@ window.RS = window.RS || {};
 
   if ($("ticker") || $("daChart")) fetch("data/market.json").then((r) => r.json()).then((d) => {
     const last = d.days[d.days.length - 1], year = `${monthName(d.year[0])} to ${monthName(d.year[1])}`;
-    if ($("ticker")) { $("ticker").innerHTML = `<span>${d.id} real-time price, $ per MWh, average for ${dateText(last)}</span>${zones.map((z) => `<span>${Z[z][0]}<b>${d2(d.zones[z].rt.daily.at(-1))}</b></span>`).join("")}<a href="market.html?202612212151">Market data</a>`; return; }
+    if ($("ticker")) { $("ticker").innerHTML = `<span>${d.id} real-time price, $ per MWh, average for ${dateText(last)}</span>${zones.map((z) => `<span>${Z[z][0]}<b>${d2(d.zones[z].rt.daily.at(-1))}</b></span>`).join("")}<a href="market.html?202612212238">Market data</a>`; return; }
     $("mktName").textContent = d.name; $("mktDate").textContent = dateText(last);
     $("daZone").innerHTML = zones.map((z) => `<option value="${z}">${Z[z][0]}</option>`).join("");
     const width = (id) => Math.max(300, $(id).clientWidth), every = (n, k) => [...Array(n).keys()].filter((i) => i % k === 0 && i + k * 0.4 < n);
@@ -79,129 +79,162 @@ window.RS = window.RS || {};
 
   // ---------------------------------------------------------------- analyze
   if (!$("drop")) return;
-  const state = { sites: [], results: null, share: 0.2, view: "all", month: null, risk: null, next: 1 };
+  const state = { file: "", meters: [], name: "", zone: "", guessed: false, results: null, share: 0.2, view: "all", month: null, risk: null, job: 0 };
   // A starting suggestion only: some utilities cover more than one zone, so the visitor confirms it.
   const PREFIX = { 1008901: "LZ_HOUSTON", 1044372: "LZ_NORTH", 1017699: "LZ_NORTH", 1003278: "LZ_SOUTH", 1020404: "LZ_WEST" };
-  const idText = (s) => (s.sample ? "Made-up data" : s.id ? `Meter ending ${s.id.slice(-4)}` : "");
+  const zoneOf = (m) => PREFIX[m.id.slice(0, 7)] || "", zoneName = (z) => config.zones[z].split(" (")[0];
   const status = (html, err) => ($("status").innerHTML = html ? `<div class="msg${err ? " err" : ""}">${html}</div>` : "");
+  const ticked = () => state.meters.filter((m) => m.on), day1 = (m) => P.wallDate(m.first), day2 = (m) => P.wallDate(m.last - 15);
+  const mixedDates = (ms) => ms.some((m) => m.first !== ms[0].first || m.last !== ms[0].last);
 
+  /** Any change to the file, meters or zone: drop the old results and any analysis still running. */
+  function changed() { state.job++; state.results = null; $("results").hidden = true; $("go").disabled = false; status(""); return state.job; }
+  function open(meters, more) {
+    let k = 4; const ids = meters.map((m) => m.id).filter(Boolean); // enough last digits to tell the meters apart
+    while (k < 12 && new Set(ids.map((x) => x.slice(-k))).size < new Set(ids).size) k++;
+    state.meters = meters.map((m, i) => ({ ...m, key: i + 1, on: !m.unusable, label: m.id ? `Meter ending ${m.id.slice(-k)}` : meters.length > 1 ? `Meter ${i + 1}` : "" }));
+    const zones = new Set(ticked().map(zoneOf));
+    Object.assign(state, { file: meters.length ? meters[0].file : "", name: "Property", zone: zones.size === 1 ? [...zones][0] : "", sample: false, view: "all", month: null }, more);
+    state.guessed = !!state.zone && !state.sample; showProperty();
+  }
+
+  /** One file at a time: a new file replaces the one before it, and the sample. */
   async function add(files) {
-    const errors = []; $("pick").disabled = true;
-    for (const f of files) {
-      status(`Reading ${esc(f.name)}…`); await new Promise((r) => setTimeout(r, 30));
-      try {
-        for (const m of await P.readFile(f)) {
-          const same = m.id && state.sites.find((s) => s.id === m.id);
-          if (same) { // a second file for the same meter: join the two periods, keep one reading per interval
-            const all = new Map([...same.readings, ...m.readings].map((r) => [r.utc, r])), over = same.readings.length + m.readings.length - all.size;
-            same.readings = [...all.values()].sort((a, b) => a.utc - b.utc); same.first = Math.min(same.first, m.first); same.last = Math.max(same.last, m.last);
-            same.notes = [...same.notes, ...m.notes, { text: `Joined with ${m.file}${over ? `; ${num(over)} readings were in both files and are counted once` : ""}.` }];
-          } else state.sites.push({ ...m, key: state.next, name: `Site ${state.next++}`, zone: PREFIX[m.id.slice(0, 7)] || "", guessed: !!PREFIX[m.id.slice(0, 7)] });
-        }
-      } catch (e) { if (!(e instanceof P.FileError)) console.warn(e); errors.push(`<strong>${esc(f.name)}</strong>: ${esc(e instanceof P.FileError ? e.message : "We couldn't read this file. Please try saving it as CSV.")}`); }
-    }
-    $("pick").disabled = false; $("file").value = ""; status(errors.join("<br>"), true); listSites(); hideResults();
+    if (!files.length) return;
+    if (files.length > 1) { status("Please upload one property at a time, as one file. The file can hold several meters.", true); return; }
+    const f = files[0], job = changed(); open([]); $("pick").disabled = true; $("pick").textContent = "Reading the file…";
+    status(`Reading ${esc(f.name)}…`); await new Promise((r) => setTimeout(r, 30));
+    try { const meters = await P.readFile(f); if (job === state.job) { open(meters); status(""); } }
+    catch (e) { if (!(e instanceof P.FileError)) console.warn(e); if (job === state.job) status(`<strong>${esc(f.name)}</strong>: ${esc(e instanceof P.FileError ? e.message : "We couldn't read this file. Please try saving it as CSV.")}`, true); }
+    if (job === state.job && !state.meters.length) pickLabel(false);
+    $("pick").disabled = false; $("file").value = "";
   }
-  const hideResults = () => { state.results = null; $("results").hidden = true; };
 
-  function listSites() {
-    $("goRow").hidden = !state.sites.length;
-    $("sites").innerHTML = state.sites.map((s) => `<div class="site" data-key="${s.key}"><header><div><h3>${esc(s.file)}</h3><div class="fine">${[idText(s), `${dateText(P.wallDate(s.first))} to ${dateText(P.wallDate(s.last - 15))}`, `${num(s.readings.reduce((a, r) => a + r.kwh, 0))} kWh`].filter(Boolean).join(" · ")}</div></div><button class="quiet" data-act="remove" aria-label="Remove ${esc(s.file)}">Remove</button></header>
-<div class="grid"><label>Site name<input type="text" data-act="name" maxlength="60" value="${esc(s.name)}"></label>
-<label>Load zone<select data-act="zone"><option value="">Choose your zone</option>${Object.entries(config.zones).map(([k, v]) => `<option value="${k}"${k === s.zone ? " selected" : ""}>${v}</option>`).join("")}</select><span class="hint">${s.guessed ? "Suggested from the meter number. Please confirm it with your supplier." : "The pricing area your site is in. Your supplier can confirm it."}</span></label></div>
-${s.notes.filter((n) => n.warn).map((n) => `<div class="msg">${esc(n.text)}</div>`).join("")}${s.notes.some((n) => !n.warn) ? `<ul>${s.notes.filter((n) => !n.warn).map((n) => `<li>${esc(n.text)}</li>`).join("")}</ul>` : ""}</div>`).join("");
+  /** The file button: once a file is in, it says so and leads down to Run analysis. */
+  function pickLabel(added) { $("pick").textContent = added ? "✓ File added. Next: Run analysis ↓" : "Choose a file"; $("pick").classList.toggle("done", !!added); $("other").hidden = !added; }
+  function showProperty() {
+    const ms = state.meters, many = ms.length > 1, whole = ms.flatMap((m) => m.notes).filter((n, i, a) => n.whole && a.findIndex((x) => x.text === n.text) === i);
+    $("goRow").hidden = !ms.length; pickLabel(ms.length && !state.sample);
+    const list = (notes) => notes.filter((n) => n.warn).map((n) => `<div class="msg">${esc(n.text)}</div>`).join("") + (notes.some((n) => !n.warn) ? `<ul>${notes.filter((n) => !n.warn).map((n) => `<li>${esc(n.text)}</li>`).join("")}</ul>` : "");
+    const about = (m) => (m.unusable ? `No usable readings. ${esc(m.unusable)}` : `${dateText(day1(m))} to ${dateText(day2(m))} · ${num(m.readings.reduce((a, r) => a + r.kwh, 0))} kWh`);
+    $("property").innerHTML = !ms.length ? "" : `<div class="property"><h3>${esc(state.file)}</h3>${many ? "" : `<div class="fine">${[state.sample ? "Made-up data" : ms[0].label, about(ms[0])].filter(Boolean).join(" · ")}</div>`}${list(whole)}
+${many ? `<fieldset class="meters"><legend>This file has ${ms.length} meters. Ticked meters are analyzed together as one property. Untick any that belong elsewhere.</legend>${ms.map((m) => `<div><label><input type="checkbox" data-key="${m.key}"${m.on ? " checked" : ""}${m.unusable ? " disabled" : ""}><span>${esc(m.label)}</span><span class="fine">${about(m)}</span></label>${list(m.notes.filter((n) => !n.whole))}</div>`).join("")}</fieldset><p class="fine" id="dates"></p>` : list(ms[0].notes.filter((n) => !n.whole))}
+<div class="grid"><label>Property name<input type="text" id="name" maxlength="60" value="${esc(state.name)}"></label>
+<label>Load zone<select id="zone"><option value="">Choose your zone</option>${Object.entries(config.zones).map(([k, v]) => `<option value="${k}"${k === state.zone ? " selected" : ""}>${v}</option>`).join("")}</select><span class="hint">${state.guessed ? "Suggested from the meter number. Please confirm it with your supplier." : "The area ERCOT uses to set your price. Your supplier can confirm it."}</span></label></div></div>`;
+    datesNote();
   }
-  $("sites").addEventListener("input", (e) => { const s = state.sites.find((x) => x.key === +e.target.closest(".site").dataset.key), a = e.target.dataset.act; if (a === "name") { s.name = e.target.value.trim() || `Site ${s.key}`; if (state.results) render(); } if (a === "zone") { s.zone = e.target.value; hideResults(); } });
-  $("sites").addEventListener("click", (e) => { if (e.target.dataset.act !== "remove") return; state.sites = state.sites.filter((x) => x.key !== +e.target.closest(".site").dataset.key); listSites(); hideResults(); status(""); });
+  function datesNote() { if ($("dates")) $("dates").textContent = ticked().length > 1 && mixedDates(ticked()) ? "The ticked meters cover different dates. Totals add up whatever each meter has." : ""; }
+  $("property").addEventListener("input", (e) => {
+    const t = e.target;
+    if (t.id === "name") { state.name = t.value.trim() || "Property"; if (state.results) fill(); }
+    if (t.id === "zone") { changed(); state.zone = t.value; }
+    if (t.dataset.key) { changed(); state.meters.find((m) => m.key === +t.dataset.key).on = t.checked; datesNote(); }
+  });
 
   async function run() {
-    const missing = state.sites.filter((s) => !s.zone);
-    if (missing.length) { status(`Please choose a load zone for ${missing.map((s) => esc(s.name)).join(", ")}.`, true); document.querySelector(`.site[data-key="${missing[0].key}"] select`).focus(); return; }
+    const job = changed(), meters = ticked(), zones = [...new Set(meters.map(zoneOf).filter(Boolean))];
+    if (!meters.length) { status("Please tick at least one meter.", true); return; }
+    if (zones.length > 1) { status(`These meters look like they are in different load zones (${zones.map(zoneName).join(" and ")}). Please tick only the meters in one zone, and run the others separately.`, true); return; }
+    if (!state.zone) { status("Please choose a load zone.", true); $("zone").focus(); return; }
     $("go").disabled = true; status("Matching your readings to ERCOT prices…"); await new Promise((r) => setTimeout(r, 30));
     try {
-      state.risk = await S.risk();
-      const res = [];
-      for (const s of state.sites) res.push({ site: s, ...S.analyse(s, await S.prices(s.zone, s.readings[0].utc, s.readings[s.readings.length - 1].utc), state.risk.months) });
-      const ok = res.filter((r) => r.months.length);
-      if (!ok.length) { status(`Prices are available from January 2024 to ${dateText(state.risk.prices_through)}. Your readings are outside those dates.`, true); return; }
-      const none = res.filter((r) => !r.months.length);
-      status(none.length ? `${none.map((r) => esc(r.site.name)).join(", ")}: no readings between January 2024 and ${dateText(state.risk.prices_through)}, so not included.` : "");
-      state.results = ok; state.view = ok.length > 1 ? "all" : ok[0].site.key; state.month = null; render(true);
-    } catch (e) { console.warn(e); status("We couldn't load the ERCOT prices. Please check your connection and try again.", true); }
-    finally { $("go").disabled = false; }
+      const risk = await S.risk(), res = [];
+      for (const m of meters) { const price = await S.prices(state.zone, m.readings[0].utc, m.readings[m.readings.length - 1].utc); if (job !== state.job) return; res.push({ meter: m, ...S.analyse(m, price, risk.months), peak: S.peaks([m]) }); }
+      const ok = res.filter((r) => r.months.length), none = res.filter((r) => !r.months.length); state.risk = risk;
+      if (!ok.length) { status(`Prices are available from January 2024 to ${dateText(risk.prices_through)}. Your readings are outside those dates.`, true); return; }
+      state.left = none.map((r) => `${r.meter.label}: no readings between January 2024 and ${dateText(risk.prices_through)}, so not included.`);
+      status(state.left.map(esc).join("<br>"));
+      state.results = ok; state.all = ok.length > 1 ? { ...S.combine(ok), peak: S.peaks(ok.map((r) => r.meter)) } : null;
+      state.view = ok.length > 1 ? "all" : ok[0].meter.key; state.month = null; render(true);
+    } catch (e) { console.warn(e); if (job === state.job) status("We couldn't load the ERCOT prices. Please check your connection and try again.", true); }
+    finally { if (job === state.job) $("go").disabled = false; }
   }
 
   const LEVEL = { NORMAL: ["Normal", "No change to operations."], MONITOR: ["Monitor", "Confirm the load-reduction plan is current."], WATCH: ["Watch", "Schedule flexible equipment outside these hours."], ELEVATED: ["Elevated", "Prepare the full load-reduction plan."] };
 
+  /** 13:00 -> "1:00 to 1:15 p.m." */
+  const span = (wall) => { const t = (w) => { const m = ((w % 1440) + 1440) % 1440, h = Math.floor(m / 60); return [`${h % 12 || 12}:${String(m % 60).padStart(2, "0")}`, h < 12 ? "a.m." : "p.m."]; }, [a, x] = t(wall), [b, y] = t(wall + 15); return `${a}${x === y ? "" : " " + x} to ${b} ${y}`; };
+
   /** All the words and numbers for the current view, used by both the page and the PDF. */
   function viewModel() {
-    const many = state.view === "all", list = many ? state.results : [state.results.find((r) => r.site.key === state.view)], r = many ? S.combine(list) : list[0], t = r.total, p = state.share, pct = Math.round(p * 100) + "%";
-    const saved = t.saved * p, before = t.riskCost * p, fx = S.FIXED.map((h) => r.fixed[h] * p), lo = Math.min(...fx), hi = Math.max(...fx), sites = list.map((x) => x.site);
+    const many = state.view === "all", list = many ? state.results : [state.results.find((r) => r.meter.key === state.view)], r = many ? state.all : list[0], t = r.total, p = state.share, pct = Math.round(p * 100) + "%";
+    const saved = t.saved * p, before = t.riskCost * p, fx = S.FIXED.map((h) => r.fixed[h] * p), lo = Math.min(...fx), hi = Math.max(...fx), meters = list.map((x) => x.meter);
+    const part = (a, b) => Math.round(b > 0 ? (100 * a) / b : 0), perKwh = (cost, kwh) => (kwh > 0 ? `${cents(cost / kwh)} per kWh` : "No usage");
+    const sumPeaks = list.reduce((a, x) => a + x.peak.top.kw, 0), top = r.peak.top;
     const usable = (s) => { const a = s.readings, m = state.risk.months; return a.filter((x) => m[P.wallDate(x.wall).slice(0, 7)] && P.wallDate(x.wall) <= state.risk.prices_through); };
-    const walls = sites.map((s) => { const u = usable(s); return [u[0].wall, u[u.length - 1].wall]; }), from = P.wallDate(Math.min(...walls.map((w) => w[0]))), to = P.wallDate(Math.max(...walls.map((w) => w[1])));
-    const best = r.months.reduce((a, b) => (b.saved > a.saved ? b : a)), month = r.months.find((m) => m.month === state.month) || best, on = (f) => { const a = f(month.risk.map((h) => month.px[h - 1])); return a; };
-    const rp = on((a) => a.reduce((x, y) => x + y, 0) / a.length), rest = month.px.filter((_, i) => !month.risk.includes(i + 1) && month.kw[i] > 0), op = rest.reduce((x, y) => x + y, 0) / rest.length;
+    const walls = meters.map((s) => { const u = usable(s); return [u[0].wall, u[u.length - 1].wall]; }), from = P.wallDate(Math.min(...walls.map((w) => w[0]))), to = P.wallDate(Math.max(...walls.map((w) => w[1])));
+    const best = r.months.reduce((a, b) => (b.saved > a.saved ? b : a)), month = r.months.find((m) => m.month === state.month) || best;
+    const mean = (f) => { const a = month.px.filter((_, i) => month.n[i] && f(i + 1)); return a.length ? a.reduce((x, y) => x + y, 0) / a.length : null; }, rp = mean((h) => month.risk.includes(h)), op = mean((h) => !month.risk.includes(h));
     const plan = S.outlook(state.risk.months, new Date(), r).map((o) => o.tier ? { ...o, name: monthName(o.month), level: LEVEL[o.tier][0], todo: LEVEL[o.tier][1], avoid: o.flags.length ? cap(Ch.windows(o.flags)) : "None at 1% or more", chance: `${(o.peak * 100).toFixed(2)}%, ${Ch.windows([o.peakHe])}` } : { ...o, name: monthName(o.month), level: "Not out yet", todo: "ERCOT publishes each outlook about two months ahead.", avoid: "", chance: "" });
+    const annual = S.yearly(list), share = (a, b) => (b > 0 ? `${((100 * a) / b).toFixed(1)}%` : "–"), md = (iso) => dateText(iso).split(",")[0], years = [...new Set(r.months.map((m) => m.month.slice(0, 4)))].map((y) => {
+      const ms = r.months.filter((m) => m.month.startsWith(y)), cost = ms.reduce((a, m) => a + m.cost, 0), save = ms.reduce((a, m) => a + m.saved, 0) * p, a = from > `${y}-01-01` ? from : `${y}-01-01`, b = to < `${y}-12-31` ? to : `${y}-12-31`;
+      return [a.endsWith("-01-01") && b.endsWith("-12-31") ? `${y}, full year` : `${y}, ${md(a)} to ${md(b)}`, usd(cost), usd(save), share(save, cost)];
+    });
     const worst = plan.filter((o) => o.stress > 0).sort((a, b) => b.stress - a.stress)[0], gain = saved >= 1;
     const outside = r.noPrice ? [`${num(r.noPrice)} readings are outside the dates we have prices for (January 2024 to ${dateText(state.risk.prices_through)}) and are not included.`] : [];
     return {
       many, r, pct, usd, saved, gain, before, after: before - saved, month, best, plan, from, to,
-      name: many ? `All ${list.length} sites` : sites[0].name, idText: many ? "" : idText(sites[0]), sample: sites.some((s) => s.sample),
-      zoneText: [...new Set(sites.map((s) => config.zones[s.zone].split(" (")[0]))].join(", ") + (new Set(sites.map((s) => s.zone)).size > 1 ? " load zones" : " load zone"), period: `${dateText(from)} to ${dateText(to)}`,
+      name: state.name, idText: state.sample ? "Made-up data" : many ? `${list.length} meters` : meters[0].label, sample: state.sample, zoneText: zoneName(state.zone) + " load zone", period: `${dateText(from)} to ${dateText(to)}`,
       made: `Prepared ${new Date().toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })}`,
-      headline: gain ? `Shifting ${pct} of risk-hour usage would have saved about ${usd(saved)}` : `Shifting usage out of the risk hours would not have reduced cost in this period`,
-      detail: `${gain ? `That is ${((100 * saved) / t.cost).toFixed(1)}% of the energy cost at ERCOT real-time prices. ` : ""}The risk hours held ${Math.round((100 * t.riskKwh) / t.kwh)}% of usage and ${Math.round((100 * t.riskCost) / t.cost)}% of energy cost.`,
-      summary: [["Usage", `${num(t.kwh)} kWh`], ["Energy cost at market prices", usd(t.cost)], ["Average price", `${cents(t.cost / t.kwh)} per kWh`], ["Energy cost in risk hours", usd(t.riskCost)], [`Estimated saving, ${pct} shifted`, usd(saved)]],
+      headline: t.kwh <= 0 ? "There was no usage in this period" : gain ? `Shifting ${pct} of risk-hour usage would have saved about ${annual ? `${usd(annual.saved * p)} a year` : usd(saved)}` : `Shifting usage out of the risk hours would not have reduced cost in this period`,
+      detail: `${gain && annual && usd(saved) !== usd(annual.saved * p) ? `The total from ${dateText(from)} to ${dateText(to)} is ${usd(saved)}. ` : ""}${gain && t.cost > 0 ? `That is ${((100 * saved) / t.cost).toFixed(1)}% of the energy cost at ERCOT real-time prices. ` : ""}The risk hours held ${part(t.riskKwh, t.kwh)}% of usage and ${part(t.riskCost, t.cost)}% of energy cost.`,
+      summary: [["Usage", `${num(t.kwh)} kWh`], ["Energy cost at market prices", usd(t.cost)], ["Average price", perKwh(t.cost, t.kwh)], ["Energy cost in risk hours", usd(t.riskCost)], [`Estimated saving, ${pct} shifted`, usd(saved)], ["Highest load", top ? Ch.load(top.kw) : "Not available"]],
+      costTitle: annual ? "Cost of the shifted load, full period" : "Cost of the shifted load",
+      years: annual ? { head: ["Year", "Energy cost", "Estimated saving", "Share of cost"], rows: years, foot: ["Average per year", usd(annual.cost), usd(annual.saved * p), share(annual.saved * p, annual.cost)] } : null,
       rangeText: `Shifting the same load to one fixed hour every day would have saved ${usd(lo)} to ${usd(hi)}, depending on the hour.`,
       dayTitle: `Average load and price by hour, ${monthName(month.month)}`,
-      dayText: month.risk.length ? `Risk hours, ${Ch.windows(month.risk)}, are in orange. The average price was ${cents(rp / 1000)} per kWh in those hours and ${cents(op / 1000)} in the rest of the day.` : "ERCOT's outlook showed no risk hours in this month.",
+      dayText: month.risk.length ? `Risk hours, ${Ch.windows(month.risk)}, are in orange. ${rp == null || op == null ? "There are too few readings to compare prices." : `The average price was ${cents(rp / 1000)} per kWh in those hours and ${cents(op / 1000)} in the rest of the day.`}` : "ERCOT's outlook showed no risk hours in this month.",
       stress: worst ? `If prices reached ERCOT's $5,000/MWh limit in every hour to avoid on one ${worst.name} day, that usage would cost about ${usd(worst.stress)}. This is a stress test, not a forecast. It uses your average load from ${monthName(worst.loadMonth)}.` : "",
-      sites: many ? { head: ["Site", "Usage, kWh", "Energy cost", "Cost in risk hours", "Estimated saving"], rows: list.map((x) => [x.site.name, num(x.total.kwh), usd(x.total.cost), usd(x.total.riskCost), usd(x.total.saved * p)]) } : null,
-      table: { head: ["Month", "Risk hours", "Usage, kWh", "Energy cost", "Cost in risk hours", "Estimated saving"], rows: r.months.map((m) => [monthName(m.month), m.risk.length ? cap(Ch.windows(m.risk)) : "None", num(m.kwh), usd(m.cost), usd(m.riskCost), usd(m.saved * p)]), foot: ["Total", "", num(t.kwh), usd(t.cost), usd(t.riskCost), usd(saved)] },
+      peakText: !top ? "The ticked meters have no readings at the same times, so a combined figure isn't available. Each meter's own highest load is in the table by meter." : top.kw <= 0 ? "The readings show no load." : `The highest load was ${Ch.load(top.kw)}, on ${dateText(P.wallDate(top.wall))}, ${span(top.wall)}${many && sumPeaks - top.kw >= 1 ? ` The meters peak at different times, so this is lower than the ${Ch.load(sumPeaks)} you get by adding their separate peaks.` : ""}${many && r.peak.partial ? " It uses only the times when every meter has a reading." : ""}`,
+      peakNote: `This is the average over one 15-minute interval, measured by the meter. It is not a charge or a saving.${many ? " Utilities usually bill each meter ID separately, so the combined figure may not appear on any bill." : ""} Compare it with the demand on the electricity bill.`,
+      meters: many ? { head: ["Meter", "Usage, kWh", "Energy cost", "Cost in risk hours", "Estimated saving", "Highest load"], rows: list.map((x) => [x.meter.label, num(x.total.kwh), usd(x.total.cost), usd(x.total.riskCost), usd(x.total.saved * p), Ch.load(x.peak.top.kw)]), foot: ["Property", num(t.kwh), usd(t.cost), usd(t.riskCost), usd(saved), top ? Ch.load(top.kw) : "–"] } : null,
+      meterPeaks: many ? "Each meter's highest load: " + list.map((x) => `${x.meter.label.replace("Meter ending ", "")}, ${x.peak.top.kw > 0 ? `${dateText(P.wallDate(x.peak.top.wall))}, ${span(x.peak.top.wall)}` : "no load."}`).join("; ") : "",
+      table: { head: ["Month", "Risk hours", "Usage, kWh", "Energy cost", "Cost in risk hours", "Estimated saving", "Highest load"], rows: r.months.map((m) => [monthName(m.month), m.risk.length ? cap(Ch.windows(m.risk)) : "None", num(m.kwh), usd(m.cost), usd(m.riskCost), usd(m.saved * p), r.peak.months[m.month] ? Ch.load(r.peak.months[m.month].kw) : "–"]), foot: ["Total", "", num(t.kwh), usd(t.cost), usd(t.riskCost), usd(saved), top ? Ch.load(top.kw) : "–"] },
       method: ["Each 15-minute reading is multiplied by ERCOT's real-time price for the same interval and load zone.", "Risk hours are the highest-probability hours in ERCOT's Monthly Outlook for Resource Adequacy, up to three per month.", `${pct} of the usage in those hours is shifted to the four cheapest 15-minute intervals within six hours, on the same day.`, "The saving is the difference in cost. The cheapest intervals are known only afterwards, so actual results will differ."],
-      caveat: "This is an estimate from past usage and prices, not a guarantee. It assumes the site pays the market price. It covers the energy price only and excludes delivery, demand and supplier charges.",
-      notes: [...outside, ...sites.flatMap((s) => s.notes.map((n) => (many ? `${s.name}: ` : "") + n.text))],
+      caveat: "This is an estimate from past usage and prices, not a guarantee. It assumes the property pays the market price. It covers the energy price only and excludes delivery, demand and supplier charges.",
+      notes: [...new Set([...outside, ...(many ? state.left : []), ...(many && mixedDates(meters) ? ["The meters cover different dates. Totals add up whatever each meter has."] : []), ...meters.flatMap((m) => m.notes.map((n) => (many && !n.whole ? `${m.label}: ` : "") + n.text))])],
     };
   }
 
   function render(jump) {
     const box = $("results"); box.hidden = false;
     box.innerHTML = `<div id="top"></div>
-<div class="tools">${state.results.length > 1 ? `<label>Site<select id="view"><option value="all">All sites</option>${state.results.map((r) => `<option value="${r.site.key}">${esc(r.site.name)}</option>`).join("")}</select></label>` : ""}
+<div class="tools">${state.results.length > 1 ? `<label>Show<select id="view"><option value="all">Whole property</option>${state.results.map((r) => `<option value="${r.meter.key}">${esc(r.meter.label)}</option>`).join("")}</select></label>` : ""}
 <label>Share of risk-hour usage shifted: <span id="pct"></span><input type="range" id="share" min="5" max="50" step="5"></label></div>
-<div class="actions" style="margin-bottom:44px"><button class="btn" id="pdf">Download PDF report</button><a href="contact.html?202612212151">Discuss these results</a></div>
-<div class="block"><h2>Cost of the shifted load</h2><div id="cmp" style="max-width:820px;margin:20px 0 12px"></div><p id="range"></p></div>
+<div class="actions" style="margin-bottom:44px"><button class="btn" id="pdf">Download PDF report</button><a href="contact.html?202612212238">Discuss these results</a></div>
+<div class="block"><h2 id="costTitle"></h2><div id="cmp" style="max-width:820px;margin:20px 0 12px"></div><p id="range"></p></div>
 <div class="block"><h2 id="dayTitle"></h2><p id="dayText" style="max-width:46em"></p><label style="max-width:240px;margin-bottom:22px">Month<select id="month"></select></label><div class="scroll day" id="day"></div></div>
 <div class="block"><h2>Hours to avoid in the coming months</h2><p>From ERCOT's outlook for the peak-load day of each month.</p><div class="plan" id="plan"></div><p class="fine" id="stress" style="margin-top:18px;max-width:52em"></p></div>
-<div class="block" id="siteBlock"><h2>Results by site</h2><div id="siteTable"></div></div>
+<div class="block"><h2>Highest load</h2><p id="peak" style="max-width:46em"></p><p class="fine" id="peakNote" style="max-width:52em;margin:0"></p></div>
+<div class="block" id="meterBlock"><h2>Results by meter</h2><div id="meterTable"></div><p class="fine" id="meterPeaks" style="margin-top:14px"></p></div>
 <div class="block"><h2>Results by month</h2><div id="monthTable"></div></div>
-<div class="block"><h2>Basis of the estimate</h2><p id="caveat" style="max-width:46em"></p><ul id="notes" class="fine"></ul><p><a href="methodology.html?202612212151">Read the methodology</a></p></div>`;
+<div class="block"><h2>Basis of the estimate</h2><p id="caveat" style="max-width:46em"></p><ul id="notes" class="fine"></ul><p><a href="methodology.html?202612212238">Read the methodology</a></p></div>`;
     if ($("view")) { $("view").value = state.view; $("view").onchange = (e) => { state.view = e.target.value === "all" ? "all" : +e.target.value; state.month = null; fill(); }; }
     $("share").value = state.share * 100; $("share").oninput = (e) => { state.share = +e.target.value / 100; fill(); };
     $("month").onchange = (e) => { state.month = e.target.value; fill(); };
-    $("pdf").onclick = async () => { const b = $("pdf"); b.disabled = true; b.textContent = "Preparing your report…"; try { const v = viewModel(), d = await RS.report.make(v); await new Promise((ok, no) => { try { d.getBlob((x) => { save(x, `Usage analysis - ${v.name.replace(/[^\w -]+/g, "").trim() || "site"}.pdf`); ok(); }); } catch (e) { no(e); } }); } catch (e) { console.warn(e); status("We couldn't create the PDF. Please try again.", true); } b.disabled = false; b.textContent = "Download PDF report"; };
+    $("pdf").onclick = async () => { const b = $("pdf"); b.disabled = true; b.textContent = "Preparing your report…"; try { const v = viewModel(), d = await RS.report.make(v); await new Promise((ok, no) => { try { d.getBlob((x) => { save(x, `Usage analysis - ${v.name.replace(/[^\w -]+/g, "").trim() || "property"}${v.many || state.results.length < 2 ? "" : " - " + v.idText}.pdf`); ok(); }); } catch (e) { no(e); } }); } catch (e) { console.warn(e); status("We couldn't create the PDF. Please try again.", true); } b.disabled = false; b.textContent = "Download PDF report"; };
     fill();
     if (jump) { box.focus({ preventScroll: true }); box.scrollIntoView(); }
   }
   function fill() {
     const v = viewModel();
-$("top").innerHTML = `<p class="fine" style="margin:0"><strong>${esc(v.name)}</strong>, ${v.zoneText}, ${v.period}${v.sample ? ". <strong>Sample with made-up usage.</strong>" : ""}</p><div class="result"><div><p class="verdict">${esc(v.headline).replace(/(\$[\d,]+)/, "<b>$1</b>")}</p><p class="lead">${v.detail}</p></div><table class="sumtab"><tbody>${v.summary.map(([a, b]) => `<tr><th scope="row">${a}</th><td>${b}</td></tr>`).join("")}</tbody></table></div>`;
-    $("pct").textContent = v.pct; $("cmp").innerHTML = [["In the risk hours, as used", v.before, Ch.C.risk], ["Shifted to cheaper intervals the same day", v.after, Ch.C.blue]].map(([t, n, c]) => `<div class="cmp"><span>${t}</span><div><i style="width:${Math.max(0.5, (74 * Math.max(0, n)) / Math.max(v.before, v.after, 1))}%;background:${c}"></i><b>${usd(n)}</b></div></div>`).join(""); $("range").textContent = v.rangeText;
+$("top").innerHTML = `<p class="fine" style="margin:0"><strong>${esc(v.name)}</strong>, ${v.idText ? esc(v.idText.toLowerCase()) + ", " : ""}${v.zoneText}, ${v.period}${v.sample ? ". <strong>Sample with made-up usage.</strong>" : ""}</p><div class="result"><div><p class="verdict">${esc(v.headline).replace(/(\$[\d,]+)/, "<b>$1</b>")}</p><p class="lead">${v.detail}</p>${v.years ? `<div id="years">${tbl(v.years)}</div>` : ""}</div><table class="sumtab"><tbody>${v.summary.map(([a, b]) => `<tr><th scope="row">${a}</th><td>${b}</td></tr>`).join("")}</tbody></table></div>`;
+    $("pct").textContent = v.pct; $("costTitle").textContent = v.costTitle; $("cmp").innerHTML = [["In the risk hours, as used", v.before, Ch.C.risk], ["Shifted to cheaper intervals the same day", v.after, Ch.C.blue]].map(([t, n, c]) => `<div class="cmp"><span>${t}</span><div><i style="width:${Math.max(0.5, (74 * Math.max(0, n)) / Math.max(v.before, v.after, 1))}%;background:${c}"></i><b>${usd(n)}</b></div></div>`).join(""); $("range").textContent = v.rangeText;
     $("month").innerHTML = v.r.months.map((m) => `<option value="${m.month}"${m === v.month ? " selected" : ""}>${monthName(m.month)}</option>`).join("");
     $("dayTitle").textContent = v.dayTitle; $("dayText").textContent = v.dayText; const d = $("day"); d.innerHTML = Ch.day(v.month); if (d.scrollWidth > d.clientWidth && v.month.risk.length) d.scrollLeft = (d.scrollWidth * (v.month.risk[v.month.risk.length - 1] + 2)) / 24 - d.clientWidth; // on a phone, open on the risk hours
     $("plan").innerHTML = v.plan.map((o) => `<div><div><h3>${o.name}</h3><span class="level ${o.tier || ""}">${o.level}</span></div><div>${o.avoid ? `<div class="avoid">${o.avoid}</div><span class="fine">Highest chance of a grid emergency: ${o.chance}</span>` : ""}</div><p>${o.todo}</p></div>`).join("");
-    $("stress").textContent = v.stress; $("siteBlock").hidden = !v.many; if (v.many) $("siteTable").innerHTML = tbl(v.sites);
+    $("stress").textContent = v.stress; $("peak").textContent = v.peakText; $("peakNote").textContent = v.peakNote; $("meterBlock").hidden = !v.many; if (v.many) { $("meterTable").innerHTML = tbl(v.meters); $("meterPeaks").textContent = v.meterPeaks; }
     $("monthTable").innerHTML = tbl(v.table); $("caveat").textContent = v.caveat; $("notes").innerHTML = v.notes.map((n) => `<li>${esc(n)}</li>`).join("");
   }
 
   function sample() {
-    const m = P.readRows(P.parseCsv(RS.sample.csv()), "Sample factory (made-up data)")[0];
-    state.sites = [{ ...m, key: 1, name: "Sample factory", zone: "LZ_NORTH", sample: true }]; state.next = 2; listSites(); run();
+    changed(); open(P.readRows(P.parseCsv(RS.sample.csv()), "Sample factory (made-up data)"), { name: "Sample factory", zone: "LZ_NORTH", sample: true }); run();
   }
-  $("pick").onclick = () => $("file").click(); $("file").onchange = (e) => add([...e.target.files]);
+  $("pick").onclick = () => { if (!$("pick").classList.contains("done")) { $("file").click(); return; } $("go").focus({ preventScroll: true }); $("go").scrollIntoView({ block: "center" }); };
+  $("other").onclick = () => $("file").click(); $("file").onchange = (e) => add([...e.target.files]);
   $("sample").onclick = () => { status("Preparing the sample…"); setTimeout(sample, 30); };
   $("template").onclick = () => save(new Blob([RS.sample.csv("2025-12-01", "2025-12-02")], { type: "text/csv" }), "interval-usage-template.csv");
-  $("go").onclick = run; $("clear").onclick = () => { state.sites = []; listSites(); hideResults(); status(""); };
+  $("go").onclick = run; $("clear").onclick = () => { changed(); open([]); };
   let depth = 0; const D = $("drop");
   D.ondragenter = (e) => { e.preventDefault(); depth++; D.classList.add("over"); }; D.ondragleave = () => { if (--depth <= 0) { depth = 0; D.classList.remove("over"); } }; D.ondragover = (e) => e.preventDefault();
   D.ondrop = (e) => { e.preventDefault(); depth = 0; D.classList.remove("over"); add([...e.dataTransfer.files]); };

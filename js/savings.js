@@ -44,18 +44,44 @@ window.RS = window.RS || {};
   }
   const sum = (list) => list.reduce((t, m) => { for (const k of ["kwh", "cost", "riskKwh", "riskCost", "saved"]) t[k] += m[k]; return t; }, { kwh: 0, cost: 0, riskKwh: 0, riskCost: 0, saved: 0 });
 
-  /** Several sites as one. */
+  /** Several meters as one property. Each hour's price is averaged over the readings that exist. */
   function combine(results) {
     const by = {};
     for (const r of results) for (const m of r.months) {
-      const t = by[m.month] || (by[m.month] = { month: m.month, risk: m.risk, kwh: 0, cost: 0, riskKwh: 0, riskCost: 0, saved: 0, days: 0, kw: Array(24).fill(0), pxn: Array(24).fill(0), px: Array(24).fill(0) });
+      const t = by[m.month] || (by[m.month] = { month: m.month, risk: m.risk, kwh: 0, cost: 0, riskKwh: 0, riskCost: 0, saved: 0, days: 0, kw: Array(24).fill(0), px: Array(24).fill(0), n: Array(24).fill(0) });
       for (const k of ["kwh", "cost", "riskKwh", "riskCost", "saved"]) t[k] += m[k];
       t.days = Math.max(t.days, m.days);
-      m.kw.forEach((v, i) => { t.kw[i] += v; t.px[i] += m.px[i]; t.pxn[i]++; });
+      m.kw.forEach((v, i) => { t.kw[i] += v; t.px[i] += m.px[i] * m.n[i]; t.n[i] += m.n[i]; });
     }
     const list = Object.values(by).sort((a, b) => (a.month < b.month ? -1 : 1));
-    for (const m of list) m.px = m.px.map((v, i) => v / m.pxn[i]);
+    for (const m of list) m.px = m.px.map((v, i) => (m.n[i] ? v / m.n[i] : 0));
     return { months: list, total: sum(list), noPrice: results.reduce((a, r) => a + r.noPrice, 0), fixed: Object.fromEntries(FIXED.map((h) => [h, results.reduce((a, r) => a + r.fixed[h], 0)])) };
+  }
+
+  /** Average cost and saving per 365 days, each meter by its own days. Null unless every meter has a full year with
+      all 12 calendar months: scaling up part of a year would ignore the seasons. */
+  function yearly(results) {
+    const out = { cost: 0, saved: 0 };
+    for (const r of results) {
+      const days = r.months.reduce((a, m) => a + m.days, 0);
+      if (days < 365 || new Set(r.months.map((m) => m.month.slice(5))).size < 12) return null;
+      for (const k in out) out[k] += (r.total[k] * 365) / days;
+    }
+    return out;
+  }
+
+  /** Highest 15-minute load of the meters added together, overall and by month: {top: {kw, wall}, months, partial}.
+      Needs no prices. Only intervals where every meter has a reading count; partial says some were left out. */
+  function peaks(meters) {
+    const all = new Map(), months = {}; let top = null, partial = false;
+    for (const m of meters) for (const r of m.readings) { const x = all.get(r.utc); if (x) { x.kwh += r.kwh; x.n++; } else all.set(r.utc, { kwh: r.kwh, n: 1, wall: r.wall }); }
+    for (const [, x] of [...all].sort((a, b) => a[0] - b[0])) {
+      if (x.n < meters.length) { partial = true; continue; }
+      const p = { kw: x.kwh * 4, wall: x.wall }, k = RS.parse.wallDate(x.wall).slice(0, 7);
+      if (!months[k] || p.kw > months[k].kw + 1e-9) months[k] = p;
+      if (!top || p.kw > top.kw + 1e-9) top = p;
+    }
+    return { top, months, partial };
   }
 
   /** This month and the next two, from the newest ERCOT outlook. Load for the stress case: same calendar month, else the latest month. */
@@ -73,5 +99,5 @@ window.RS = window.RS || {};
     }
     return out;
   }
-  RS.savings = { risk, prices, analyse, combine, outlook, topHours, FIXED };
+  RS.savings = { risk, prices, analyse, combine, peaks, yearly, outlook, topHours, FIXED };
 })();

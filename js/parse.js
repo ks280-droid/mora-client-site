@@ -60,35 +60,57 @@ window.RS = window.RS || {};
     const out = {}; for (const k in COLS) out[k] = names.findIndex((n) => COLS[k].includes(n)); return out;
   }
 
-  /** Raw rows (header included) -> one meter object per ESIID: {id, readings:[{utc, kwh}], notes, stats}. */
-  function readRows(rows, fileName) {
-    rows = rows.filter((r) => r && r.some((c) => c !== "" && c != null));
-    if (rows.length < 2) throw new FileError("This file is empty.");
-    let h = -1, col;
-    for (let i = 0; i < Math.min(rows.length, 15) && h < 0; i++) { col = columns(rows[i]); if (col.date >= 0 && col.start >= 0 && col.kwh >= 0) h = i; }
-    if (h < 0) throw new FileError("We couldn't find the usage date, start time and kWh columns. Please use the 15-minute interval export from Smart Meter Texas, or our template.");
-    const meters = new Map(); let bad = 0;
+  /** Raw rows of one sheet (header included) -> one meter object per ESIID. */
+  const readRows = (rows, fileName) => readSheets([{ rows }], fileName);
+  const SHORT = /^\d(\.\d+)?e\+?\d+$/i; // a meter number Excel shortened, such as 1.04437E+16
+  /** Every sheet of one file -> [{id, readings:[{utc, wall, kwh}], notes, first, last}], or {id, unusable} for a meter that can't be used. */
+  function readSheets(sheets, fileName) {
+    const meters = new Map(), skippedSheets = []; let bad = 0, cut = 0, used = 0, empty = 0;
+    for (const { name, rows: all } of sheets) {
+      const rows = all.filter((r) => r && r.some((c) => c !== "" && c != null));
+      if (rows.length < 2) { empty++; continue; }
+      let h = -1, col;
+      for (let i = 0; i < Math.min(rows.length, 15) && h < 0; i++) { col = columns(rows[i]); if (col.date >= 0 && col.start >= 0 && col.kwh >= 0) h = i; }
+      if (h < 0) { skippedSheets.push(name); continue; }
+      used++; bad += collect(rows, h, col, meters);
+      if ([16384, 65536, 1048576].includes(rows.length)) cut = rows.length;
+    }
+    if (!used) throw new FileError(empty === sheets.length ? "This file is empty." : "We couldn't find the usage date, start time and kWh columns. Please use the 15-minute interval export from Smart Meter Texas, or our template.");
+    return finish(meters, { bad, cut, skippedSheets }, fileName);
+  }
+  /** Adds one sheet's readings to the meters. Returns the number of rows with no readable date or time. */
+  function collect(rows, h, col, meters) {
+    let bad = 0;
     for (let i = h + 1; i < rows.length; i++) {
       const r = rows[i], d = day(r[col.date]), mi = minute(r[col.start]);
       if (d == null || mi == null) { bad++; continue; }
       const raw = col.esiid < 0 ? "" : r[col.esiid];
       const id = String(raw ?? "").trim().replace(/^'/, "");
-      if (!meters.has(id)) meters.set(id, { rounded: typeof raw === "number" && raw > Number.MAX_SAFE_INTEGER, slots: new Map(), surplus: 0, blank: 0, est: 0, revised: 0, skipped: 0 });
+      if (!meters.has(id)) meters.set(id, { rounded: (typeof raw === "number" && raw > Number.MAX_SAFE_INTEGER) || SHORT.test(id), slots: new Map(), surplus: 0, blank: 0, revised: 0, skipped: 0 });
       const m = meters.get(id);
       if (col.type >= 0 && /surplus|generation/i.test(r[col.type] ?? "")) { m.surplus++; continue; }
       const kv = r[col.kwh], kwh = typeof kv === "number" ? kv : String(kv ?? "").trim() === "" ? NaN : +String(kv).replace(/,/g, "");
       if (!Number.isFinite(kwh)) { m.blank++; continue; }
       const wall = d * 1440 + mi, rev = col.rev < 0 ? 0 : day(r[col.rev]) ?? 0, est = col.est >= 0 && /^e/i.test(String(r[col.est] ?? "").trim());
       const slot = m.slots.get(wall);
+      // Without a full meter number, two readings for one time may be two meters. Never guess: ask for the original.
+      if (slot && (m.rounded || (!id && rev === slot.rev))) {
+        const twice = toUtc(wall, false).kind === "repeated";
+        if (twice ? slot.v.length > 1 && !slot.v.some((x) => x.kwh === kwh) : slot.v[0].kwh !== kwh) throw new FileError(m.rounded
+          ? "Excel shortened the meter numbers in this file, and it has different readings for the same times. We can't tell the meters apart. Please use the original CSV export, without opening it in Excel first."
+          : "This file has different readings for the same times and no meter numbers. Please fill in the meter number column, or use one file per meter.");
+      }
       if (!slot || rev > slot.rev) { if (slot) m.revised++; m.slots.set(wall, { rev, v: [{ kwh, est }] }); }
       else if (rev < slot.rev) m.revised++;
       else slot.v.push({ kwh, est });
     }
+    return bad;
+  }
+  function finish(meters, { bad, cut, skippedSheets }, fileName) {
     if (!meters.size) throw new FileError("We couldn't read any dates and times in this file.");
-    const cut = rows.length === 16384 || rows.length === 65536 || rows.length === 1048576;
     const out = [];
     for (const [id, m] of meters) {
-      const readings = [], minutes = new Set(); let dup = 0;
+      const readings = [], minutes = new Set(), unusable = (why) => out.push({ id: m.rounded ? "" : id, file: fileName, unusable: meters.size > 1 ? why.replace("This file", "This meter").replace("in this file", "for this meter") : why, readings: [], notes: [] }); let dup = 0;
       for (const [wall, s] of m.slots) {
         minutes.add(wall % 60);
         const a = toUtc(wall, false);
@@ -97,25 +119,27 @@ window.RS = window.RS || {};
           readings.push({ utc: a.utc, wall, ...s.v[0] }, { utc: toUtc(wall, true).utc, wall, ...s.v[1] }); dup += s.v.length - 2;
         } else { readings.push({ utc: a.utc, wall, ...s.v[s.v.length - 1] }); dup += s.v.length - 1; }
       }
-      if (!readings.length) { if (m.surplus && meters.size > 1) continue; throw new FileError(m.surplus ? "This file only has solar surplus readings. We need the consumption readings." : "We couldn't find any usage readings in this file."); }
-      if (readings.length > 8 && (minutes.size !== 4 || [...minutes].some((x) => x % 15)))
-        throw new FileError(minutes.size === 1 ? "This file has hourly readings. We need 15-minute readings." : "These readings aren't on a 15-minute schedule. We need 15-minute readings.");
+      if (!readings.length) { unusable(m.surplus ? "This file only has solar surplus readings. We need the consumption readings." : "We couldn't find any usage readings in this file."); continue; }
+      if (readings.length > 8 && (minutes.size !== 4 || [...minutes].some((x) => x % 15))) {
+        unusable(minutes.size === 1 ? "This file has hourly readings. We need 15-minute readings." : "These readings aren't on a 15-minute schedule. We need 15-minute readings."); continue;
+      }
       readings.sort((a, b) => a.utc - b.utc);
       const first = readings[0], last = readings[readings.length - 1];
       const gaps = (last.utc - first.utc) / 15 + 1 - readings.length, est = readings.filter((r) => r.est).length, notes = [];
       const n = (x, one, many) => `${x.toLocaleString("en-US")} ${x === 1 ? one : many}`;
-      if (cut) notes.push({ warn: true, text: `This file stops at exactly ${rows.length.toLocaleString("en-US")} rows, so Excel probably cut it off. For the full period, please use the CSV export.` });
+      if (cut) notes.push({ whole: true, warn: true, text: `This file stops at exactly ${cut.toLocaleString("en-US")} rows, so Excel probably cut it off. For the full period, please use the CSV export.` });
+      if (skippedSheets.length) notes.push({ whole: true, text: `We couldn't use ${skippedSheets.length === 1 ? "this sheet" : "these sheets"}: ${skippedSheets.join(", ")}. The usage date, start time or kWh column is missing.` });
       if (gaps > 0) notes.push({ text: `${n(gaps, "reading is", "readings are")} missing between the first and last date. We left them out.` });
       if (m.blank) notes.push({ text: `${n(m.blank, "reading was", "readings were")} blank and left out.` });
       if (est) notes.push({ text: `${n(est, "reading is", "readings are")} marked as an estimate by the utility.` });
       if (m.revised || dup) notes.push({ text: `${n(m.revised + dup, "older or repeated reading was", "older or repeated readings were")} replaced by the latest one.` });
       if (m.surplus) notes.push({ text: `${n(m.surplus, "solar surplus reading was", "solar surplus readings were")} left out.` });
       if (m.skipped) notes.push({ text: `${n(m.skipped, "reading falls", "readings fall")} in the hour skipped when clocks go forward. We left ${m.skipped === 1 ? "it" : "them"} out.` });
-      if (bad) notes.push({ text: `${n(bad, "row", "rows")} had no readable date or time.` });
+      if (bad) notes.push({ whole: true, text: `${n(bad, "row", "rows")} had no readable date or time.` });
       if (m.rounded) notes.push({ text: "Excel rounded the meter number, so we don't show it." });
       out.push({ id: m.rounded ? "" : id, file: fileName, readings, notes, first: first.wall, last: last.wall + 15 });
     }
-    if (!out.length) throw new FileError("We couldn't find any usage readings in this file.");
+    if (out.every((m) => m.unusable)) throw new FileError(out[0].unusable);
     return out;
   }
 
@@ -129,11 +153,7 @@ window.RS = window.RS || {};
     await script("vendor/xlsx.full.min.js");
     let book;
     try { book = XLSX.read(await file.arrayBuffer(), { dense: true }); } catch (e) { throw new FileError("We couldn't open this Excel file. If it has a password, please remove it, or save it as CSV."); }
-    let problem;
-    for (const name of book.SheetNames) {
-      try { return readRows(XLSX.utils.sheet_to_json(book.Sheets[name], { header: 1, raw: true, defval: "" }), file.name); } catch (e) { if (!(e instanceof FileError)) throw e; problem = problem || e; }
-    }
-    throw problem || new FileError("This Excel file has no sheets.");
+    return readSheets(book.SheetNames.map((name) => ({ name, rows: XLSX.utils.sheet_to_json(book.Sheets[name], { header: 1, raw: true, defval: "" }) })), file.name);
   }
 
   const wallDate = (wall) => { const d = new Date(wall * 60000); return `${d.getUTCFullYear()}-${p2(d.getUTCMonth() + 1)}-${p2(d.getUTCDate())}`; };

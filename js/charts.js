@@ -9,6 +9,8 @@ window.RS = window.RS || {};
     const t = w.map(([a, b]) => { const s = clock(a - 1), e = clock(b); return `${s.slice(-4) === e.slice(-4) && /m\.$/.test(s) ? s.slice(0, -5) : s} to ${e}`; });
     return t.length > 1 ? t.slice(0, -1).join(", ") + " and " + t[t.length - 1] : t[0] || "";
   };
+  /** 694.8 -> "695 kW"; small loads keep a decimal. */
+  const load = (kw) => `${kw.toLocaleString("en-US", { maximumFractionDigits: kw < 10 ? 1 : 0 })} kW`;
   const step = (max) => { const p = 10 ** Math.floor(Math.log10(max / 3)); return [1, 2, 5, 10].map((k) => k * p).find((s) => max / s <= 4) || 10 * p; };
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
   const T = (x, y, s, o = {}) => `<text x="${x}" y="${y}" font-size="${o.size || 14}" fill="${o.fill || C.text}" text-anchor="${o.a || "start"}"${o.b ? ' font-weight="bold"' : ""}>${esc(s)}</text>`;
@@ -26,7 +28,7 @@ window.RS = window.RS || {};
 
   /** Average day: usage above price, risk hours in orange. */
   function day(m) {
-    const W = 1000, L = 62, tip = (i) => `${clock(i)} to ${clock(i + 1)}: ${Math.round(m.kw[i]).toLocaleString("en-US")} kW, ${(m.px[i] / 10).toFixed(1)}¢ per kWh${m.risk.includes(i + 1) ? " (risk hour)" : ""}`;
+    const W = 1000, L = 62, tip = (i) => m.n && !m.n[i] ? `${clock(i)} to ${clock(i + 1)}: no readings` : `${clock(i)} to ${clock(i + 1)}: ${load(m.kw[i])}, ${(m.px[i] / 10).toFixed(1)}¢ per kWh${m.risk.includes(i + 1) ? " (risk hour)" : ""}`;
     return svg(W, 430, "Average usage and price for each hour of the day",
       panel(m.kw, { W, L, top: 34, h: 145, risk: m.risk, title: "Average load, kW", fmt: (v) => v.toLocaleString("en-US"), fill: C.blue, tip }) +
       panel(m.px.map((v) => v / 10), { W, L, top: 232, h: 145, risk: m.risk, title: "Average real-time price, cents per kWh", fmt: (v) => `${+v.toFixed(2)}¢`, fill: "#8fb1c7", tip }) + axis(W, L, 400));
@@ -55,5 +57,5 @@ window.RS = window.RS || {};
     const W = 1000, max = Math.max(before, after, 1), X = 0, full = 760, bar = (y, v, label, fill) => { const w = Math.max(3, (full * Math.max(0, v)) / max); return T(X, y, label, { size: 17, fill: C.ink }) + `<rect x="${X}" y="${y + 12}" width="${w}" height="46" fill="${fill}"/>` + T(w + 16, y + 44, usd(v), { size: 26, b: 1, fill: C.ink }); };
     return svg(W, 178, `Cost of the load you move: ${usd(before)} as used, ${usd(after)} after moving`, bar(20, before, "In the risk hours, as used", C.risk) + bar(112, after, "Shifted to cheaper intervals the same day", C.blue));
   }
-  RS.charts = { day, lines, heat, compare, clock, windows, esc, C };
+  RS.charts = { load, day, lines, heat, compare, clock, windows, esc, C };
 })();

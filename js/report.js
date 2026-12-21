@@ -18,10 +18,10 @@ window.RS = window.RS || {};
 
   async function make(v) {
     await RS.parse.script("vendor/pdfmake.min.js");
-    const face = await fonts(/^[\x20-\xff\u2010-\u2026]*$/.test(v.name + (v.sites ? v.sites.rows.map((r) => r[0]).join("") : "") + v.notes.join("")));
+    const face = await fonts(/^[\x20-\xff\u2010-\u2026]*$/.test(v.name + v.notes.join("")));
     const logo = await image("img/logo.png"), H = (t) => ({ text: t, style: "h2" });
-    const table = (head, rows, widths, foot, left) => ({ layout: lines, margin: [0, 6, 0, 0], table: { headerRows: 1, dontBreakRows: true, widths, body: [head.map((t, i) => ({ text: t, bold: true, color: C.ink, alignment: i && !left ? "right" : "left" })), ...rows.map((r) => r.map((t, i) => ({ text: t, alignment: i && !left ? "right" : "left" }))), ...(foot ? [foot.map((t, i) => ({ text: t, bold: true, color: C.ink, alignment: i && !left ? "right" : "left" }))] : [])] } });
-    const help = { unbreakable: true, margin: [0, 10, 0, 0], table: { widths: ["*"], body: [[{ border: [false, false, false, false], fillColor: "#f1f4f6", margin: [12, 6, 12, 6], stack: [{ text: "To discuss these results", bold: true, color: C.ink, fontSize: 12 }, `${c.name}, ${c.company}: ${c.phone} or ${c.email}`] }]] } };
+    const table = (head, rows, widths, foot, left, fontSize = 10) => ({ layout: lines, fontSize, margin: [0, 6, 0, 0], table: { headerRows: 1, dontBreakRows: true, widths, body: [head.map((t, i) => ({ text: t, bold: true, color: C.ink, alignment: i && !left ? "right" : "left" })), ...rows.map((r) => r.map((t, i) => ({ text: t, noWrap: !i, alignment: i && !left ? "right" : "left" }))), ...(foot ? [foot.map((t, i) => ({ text: t, bold: true, color: C.ink, alignment: i && !left ? "right" : "left" }))] : [])] } });
+    const help = { unbreakable: true, margin: [0, v.years ? 5 : 10, 0, 0], table: { widths: ["*"], body: [[{ border: [false, false, false, false], fillColor: "#f1f4f6", margin: [12, 6, 12, 6], stack: [{ text: "To discuss these results", bold: true, color: C.ink, fontSize: 12 }, `${c.name}, ${c.company}: ${c.phone} or ${c.email}`] }]] } };
     const doc = {
       pageSize: "LETTER", pageMargins: [48, 36, 48, 50], info: { title: `Usage analysis: ${v.name}`, author: "Red Shield Consulting" },
       defaultStyle: { font: "Text", fontSize: 10, color: C.text, lineHeight: 1.05 },
@@ -32,14 +32,16 @@ window.RS = window.RS || {};
         { ...rule(516, C.ink, 1.2), margin: [0, 12, 0, 14] },
         { text: [{ text: v.name, bold: true, color: C.ink }, v.idText ? `  |  ${v.idText}` : "", `  |  ${v.zoneText}`, `  |  ${v.period}`], margin: [0, 0, 0, 8] },
         { text: v.headline, style: "h1" }, { text: v.detail, margin: [0, 8, 0, 0], fontSize: 10.5 },
-        H("Cost of the shifted load"), { ...pic(RS.charts.compare(v.before, v.after, v.usd), 370), margin: [0, 6, 0, 0] }, { text: v.rangeText, margin: [0, 4, 0, 0] },
-        H(v.dayTitle), { text: v.dayText, margin: [0, 0, 0, 8] }, pic(RS.charts.day(v.month), 516),
+        ...(v.years ? [table(v.years.head, v.years.rows, ["*", "auto", "auto", "auto"], v.years.foot)] : []),
+        H(v.costTitle), { ...pic(RS.charts.compare(v.before, v.after, v.usd), v.years ? 300 : 370), margin: [0, 6, 0, 0] }, { text: v.rangeText, margin: [0, 4, 0, 0] },
+        H(v.dayTitle), { text: v.dayText, margin: [0, 0, 0, 8] }, pic(RS.charts.day(v.month), v.years ? 385 : 516),
         help,
         { ...H("Hours to avoid in the coming months"), pageBreak: "before", margin: [0, 0, 0, 3] },
         table(["Month", "Level", "Hours to avoid", "Highest chance of a grid emergency"], v.plan.map((o) => [o.name, o.level, o.avoid, o.chance]), [90, 60, "*", "auto"], null, true),
         ...(v.stress ? [{ text: v.stress, margin: [0, 7, 0, 0] }] : []),
-        ...(v.sites ? [H("Results by site"), table(v.sites.head, v.sites.rows, ["*", "auto", "auto", "auto", "auto"])] : []),
-        H("Results by month"), table(v.table.head, v.table.rows, ["*", "auto", "auto", "auto", "auto", "auto"], v.table.foot),
+        H("Highest load"), { text: v.peakText }, { text: v.peakNote, margin: [0, 3, 0, 0], fontSize: 9 },
+        ...(v.meters ? [H("Results by meter"), table(v.meters.head, v.meters.rows, ["*", "auto", "auto", "auto", "auto", "auto"], v.meters.foot), { text: v.meterPeaks, margin: [0, 5, 0, 0], fontSize: 9 }] : []),
+        H("Results by month"), table(v.table.head, v.table.rows, ["auto", "*", "auto", "auto", "auto", "auto", "auto"], v.table.foot, false, 9),
         { unbreakable: true, stack: [H("Method"), { ol: v.method, margin: [0, 2, 0, 0] }, { text: v.caveat, margin: [0, 8, 0, 0] }, ...(v.notes.length ? [{ text: "About your data: " + v.notes.join(" "), margin: [0, 6, 0, 0] }] : [])] },
       ],
     };
