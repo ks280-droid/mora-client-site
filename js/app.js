@@ -41,7 +41,7 @@ window.RS = window.RS || {};
 
   if ($("ticker") || $("daChart")) fetch("data/market.json").then((r) => r.json()).then((d) => {
     const last = d.days[d.days.length - 1], year = `${monthName(d.year[0])} to ${monthName(d.year[1])}`;
-    if ($("ticker")) { $("ticker").innerHTML = `<span>${d.id} real-time price, $ per MWh, average for ${dateText(last)}</span>${zones.map((z) => `<span>${Z[z][0]}<b>${d2(d.zones[z].rt.daily.at(-1))}</b></span>`).join("")}<a href="market.html?202612212238">Market data</a>`; return; }
+    if ($("ticker")) { $("ticker").innerHTML = `<span>${d.id} real-time price, $ per MWh, average for ${dateText(last)}</span>${zones.map((z) => `<span>${Z[z][0]}<b>${d2(d.zones[z].rt.daily.at(-1))}</b></span>`).join("")}<a href="market.html?202612212342">Market data</a>`; return; }
     $("mktName").textContent = d.name; $("mktDate").textContent = dateText(last);
     $("daZone").innerHTML = zones.map((z) => `<option value="${z}">${Z[z][0]}</option>`).join("");
     const width = (id) => Math.max(300, $(id).clientWidth), every = (n, k) => [...Array(n).keys()].filter((i) => i % k === 0 && i + k * 0.4 < n);
@@ -181,7 +181,7 @@ ${many ? `<fieldset class="meters"><legend>This file has ${ms.length} meters. Ti
       summary: [["Usage", `${num(t.kwh)} kWh`], ["Energy cost at market prices", usd(t.cost)], ["Average price", perKwh(t.cost, t.kwh)], ["Energy cost in risk hours", usd(t.riskCost)], [`Estimated saving, ${pct} shifted`, usd(saved)], ["Highest load", top ? Ch.load(top.kw) : "Not available"]],
       costTitle: annual ? "Cost of the shifted load, full period" : "Cost of the shifted load",
       years: annual ? { head: ["Year", "Energy cost", "Estimated saving", "Share of cost"], rows: years, foot: ["Average per year", usd(annual.cost), usd(annual.saved * p), share(annual.saved * p, annual.cost)] } : null,
-      rangeText: `Shifting the same load to one fixed hour every day would have saved ${usd(lo)} to ${usd(hi)}, depending on the hour.`,
+      rangeText: `Shifting it to a fixed block every day, 10 a.m. to 1 p.m. or 1 to 4 p.m., would have saved ${usd(lo)} to ${usd(hi)}.`,
       dayTitle: `Average load and price by hour, ${monthName(month.month)}`,
       dayText: month.risk.length ? `Risk hours, ${Ch.windows(month.risk)}, are in orange. ${rp == null || op == null ? "There are too few readings to compare prices." : `The average price was ${cents(rp / 1000)} per kWh in those hours and ${cents(op / 1000)} in the rest of the day.`}` : "ERCOT's outlook showed no risk hours in this month.",
       stress: worst ? `If prices reached ERCOT's $5,000/MWh limit in every hour to avoid on one ${worst.name} day, that usage would cost about ${usd(worst.stress)}. This is a stress test, not a forecast. It uses your average load from ${monthName(worst.loadMonth)}.` : "",
@@ -190,7 +190,7 @@ ${many ? `<fieldset class="meters"><legend>This file has ${ms.length} meters. Ti
       meters: many ? { head: ["Meter", "Usage, kWh", "Energy cost", "Cost in risk hours", "Estimated saving", "Highest load"], rows: list.map((x) => [x.meter.label, num(x.total.kwh), usd(x.total.cost), usd(x.total.riskCost), usd(x.total.saved * p), Ch.load(x.peak.top.kw)]), foot: ["Property", num(t.kwh), usd(t.cost), usd(t.riskCost), usd(saved), top ? Ch.load(top.kw) : "–"] } : null,
       meterPeaks: many ? "Each meter's highest load: " + list.map((x) => `${x.meter.label.replace("Meter ending ", "")}, ${x.peak.top.kw > 0 ? `${dateText(P.wallDate(x.peak.top.wall))}, ${span(x.peak.top.wall)}` : "no load."}`).join("; ") : "",
       table: { head: ["Month", "Risk hours", "Usage, kWh", "Energy cost", "Cost in risk hours", "Estimated saving", "Highest load"], rows: r.months.map((m) => [monthName(m.month), m.risk.length ? cap(Ch.windows(m.risk)) : "None", num(m.kwh), usd(m.cost), usd(m.riskCost), usd(m.saved * p), r.peak.months[m.month] ? Ch.load(r.peak.months[m.month].kw) : "–"]), foot: ["Total", "", num(t.kwh), usd(t.cost), usd(t.riskCost), usd(saved), top ? Ch.load(top.kw) : "–"] },
-      method: ["Each 15-minute reading is multiplied by ERCOT's real-time price for the same interval and load zone.", "Risk hours are the highest-probability hours in ERCOT's Monthly Outlook for Resource Adequacy, up to three per month.", `${pct} of the usage in those hours is shifted to the four cheapest 15-minute intervals within six hours, on the same day.`, "The saving is the difference in cost. The cheapest intervals are known only afterwards, so actual results will differ."],
+      method: ["Each 15-minute reading is multiplied by ERCOT's real-time price for the same interval and load zone.", "Risk hours are the highest-probability hours in ERCOT's Monthly Outlook for Resource Adequacy, up to three per month.", `${pct} of each reading in those hours is spread equally over that day's 12 cheapest 15-minute intervals within six hours.`, "The saving is the difference in cost. The cheapest intervals are known only afterwards, so actual results will differ."],
       caveat: "This is an estimate from past usage and prices, not a guarantee. It assumes the property pays the market price. It covers the energy price only and excludes delivery, demand and supplier charges.",
       notes: [...new Set([...outside, ...(many ? state.left : []), ...(many && mixedDates(meters) ? ["The meters cover different dates. Totals add up whatever each meter has."] : []), ...meters.flatMap((m) => m.notes.map((n) => (many && !n.whole ? `${m.label}: ` : "") + n.text))])],
     };
@@ -201,14 +201,14 @@ ${many ? `<fieldset class="meters"><legend>This file has ${ms.length} meters. Ti
     box.innerHTML = `<div id="top"></div>
 <div class="tools">${state.results.length > 1 ? `<label>Show<select id="view"><option value="all">Whole property</option>${state.results.map((r) => `<option value="${r.meter.key}">${esc(r.meter.label)}</option>`).join("")}</select></label>` : ""}
 <label>Share of risk-hour usage shifted: <span id="pct"></span><input type="range" id="share" min="5" max="50" step="5"></label></div>
-<div class="actions" style="margin-bottom:44px"><button class="btn" id="pdf">Download PDF report</button><a href="contact.html?202612212238">Discuss these results</a></div>
+<div class="actions" style="margin-bottom:44px"><button class="btn" id="pdf">Download PDF report</button><a href="contact.html?202612212342">Discuss these results</a></div>
 <div class="block"><h2 id="costTitle"></h2><div id="cmp" style="max-width:820px;margin:20px 0 12px"></div><p id="range"></p></div>
 <div class="block"><h2 id="dayTitle"></h2><p id="dayText" style="max-width:46em"></p><label style="max-width:240px;margin-bottom:22px">Month<select id="month"></select></label><div class="scroll day" id="day"></div></div>
 <div class="block"><h2>Hours to avoid in the coming months</h2><p>From ERCOT's outlook for the peak-load day of each month.</p><div class="plan" id="plan"></div><p class="fine" id="stress" style="margin-top:18px;max-width:52em"></p></div>
 <div class="block"><h2>Highest load</h2><p id="peak" style="max-width:46em"></p><p class="fine" id="peakNote" style="max-width:52em;margin:0"></p></div>
 <div class="block" id="meterBlock"><h2>Results by meter</h2><div id="meterTable"></div><p class="fine" id="meterPeaks" style="margin-top:14px"></p></div>
 <div class="block"><h2>Results by month</h2><div id="monthTable"></div></div>
-<div class="block"><h2>Basis of the estimate</h2><p id="caveat" style="max-width:46em"></p><ul id="notes" class="fine"></ul><p><a href="methodology.html?202612212238">Read the methodology</a></p></div>`;
+<div class="block"><h2>Basis of the estimate</h2><p id="caveat" style="max-width:46em"></p><ul id="notes" class="fine"></ul><p><a href="methodology.html?202612212342">Read the methodology</a></p></div>`;
     if ($("view")) { $("view").value = state.view; $("view").onchange = (e) => { state.view = e.target.value === "all" ? "all" : +e.target.value; state.month = null; fill(); }; }
     $("share").value = state.share * 100; $("share").oninput = (e) => { state.share = +e.target.value / 100; fill(); };
     $("month").onchange = (e) => { state.month = e.target.value; fill(); };

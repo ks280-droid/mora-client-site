@@ -1,7 +1,7 @@
 // The savings method. Same steps as scripts/savings.py, which the tests compare it with.
 window.RS = window.RS || {};
 (() => {
-  const TOP_HOURS = 3, WINDOW = 360, FLAG = 0.01, CAP = 5000, FIXED = [11, 16];
+  const TOP_HOURS = 3, WINDOW = 360, FLAG = 0.01, CAP = 5000, SPREAD = 12, FIXED = [11, 14]; // SPREAD: 15-minute intervals the moved load is shared over. FIXED: first hour of each three-hour block
   const cache = {};
   const get = (u) => cache[u] || (cache[u] = fetch(u).then((r) => { if (!r.ok) throw new Error(u + " " + r.status); return r.json(); }).catch((e) => { delete cache[u]; throw e; }));
   const risk = () => get("data/risk.json");
@@ -33,10 +33,10 @@ window.RS = window.RS || {};
     for (const d of Object.values(days)) {
       const src = d.rows.filter((x) => x.isRisk), dst = d.rows.filter((x) => !x.isRisk);
       for (const s of src) {
-        const near = dst.filter((x) => Math.abs(x.utc - s.utc) <= WINDOW).map((x) => x.p).sort((a, b) => a - b).slice(0, 4);
+        const near = dst.filter((x) => Math.abs(x.utc - s.utc) <= WINDOW).map((x) => x.p).sort((a, b) => a - b).slice(0, SPREAD);
         if (near.length) by[d.month].saved += (s.kwh * (s.p - near.reduce((a, b) => a + b, 0) / near.length)) / 1000;
       }
-      for (const h of FIXED) { const t = d.rows.filter((x) => x.he === h); if (t.length) { const a = t.reduce((q, x) => q + x.p, 0) / t.length; for (const s of src) fixed[h] += (s.kwh * (s.p - a)) / 1000; } }
+      for (const h of FIXED) { const t = d.rows.filter((x) => x.he >= h && x.he < h + 3); if (t.length) { const a = t.reduce((q, x) => q + x.p, 0) / t.length; for (const s of src) fixed[h] += (s.kwh * (s.p - a)) / 1000; } }
     }
     const list = Object.values(by).sort((a, b) => (a.month < b.month ? -1 : 1));
     for (const m of list) { m.days = m.days.size; m.kw = m.kw.map((v, i) => (m.n[i] ? v / m.n[i] : 0)); m.px = m.px.map((v, i) => (m.n[i] ? v / m.n[i] : 0)); }

@@ -6,14 +6,14 @@
 <meta name="robots" content="noindex, nofollow">
 <title>Methodology | Red Shield Consulting</title>
 <link rel="icon" href="img/icon.png">
-<link rel="stylesheet" href="css/site.css?202612212238">
+<link rel="stylesheet" href="css/site.css?202612212342">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
 <header class="top"><div class="wrap bar">
-<a class="brand" href="index.html?202612212238"><img src="img/logo.png" alt="Red Shield Consulting, home" width="133" height="52"></a>
+<a class="brand" href="index.html?202612212342"><img src="img/logo.png" alt="Red Shield Consulting, home" width="133" height="52"></a>
 <button class="menu" id="menu" aria-expanded="false" aria-controls="nav">Menu</button>
-<nav id="nav" aria-label="Main"><a href="index.html?202612212238" data-page="index">Home</a><a href="analyze.html?202612212238" data-page="analyze">Usage analysis</a><a href="market.html?202612212238" data-page="market">Market data</a><a href="services.html?202612212238" data-page="services">Services</a><a href="contact.html?202612212238" data-page="contact">Contact</a></nav>
+<nav id="nav" aria-label="Main"><a href="index.html?202612212342" data-page="index">Home</a><a href="analyze.html?202612212342" data-page="analyze">Usage analysis</a><a href="market.html?202612212342" data-page="market">Market data</a><a href="services.html?202612212342" data-page="services">Services</a><a href="contact.html?202612212342" data-page="contact">Contact</a></nav>
 </div></header>
 <main id="main">
 <section class="title"><div class="wrap"><h1>Methodology</h1><p class="lead">How the usage analysis prices load, selects risk hours and estimates savings.</p><p class="asof"><strong>Applies to:</strong> ERCOT (Texas) &nbsp; <strong>Prices through:</strong> <span id="through"></span></p></div></section>
@@ -22,25 +22,27 @@
 <h2>2. Pricing</h2><p>Each reading is multiplied by ERCOT's published real-time settlement point price for the site's load zone in the same 15 minutes. The result is the cost of energy at market prices, which will differ from the bill of a customer on a fixed or blended contract.</p>
 <h2>3. Risk hours</h2><p>ERCOT's Monthly Outlook for Resource Adequacy estimates, for each hour of a month's peak-load day, the probability of an Energy Emergency Alert. ERCOT derives it from 10,000 simulations. We use the normal-conditions case and select the highest-probability hours in each month, up to three. Months with no hour above zero have no risk hours.</p>
 <p>We use these hours, and not the most expensive ones, because they can be planned for. The outlook is published about two months ahead. The most expensive hours are known only afterwards.</p>
-<h2>4. Load shifting</h2><p>The selected share of usage in the risk hours is moved to the four cheapest 15-minute intervals within six hours, on the same calendar day and outside the risk hours. Total consumption does not change.</p><p>The saving is the difference in cost. Moving 1,000 kWh from an hour at 6¢ to an hour at 2¢:</p><p class="sum">1,000 kWh × (6¢ − 2¢) = $40</p>
+<h2>4. Load shifting</h2><p>The same share is taken from every 15-minute reading in the risk hours. It is then spread in equal parts over the 12 cheapest 15-minute intervals, three hours in total, that are within six hours, on the same calendar day and outside the risk hours. Total consumption does not change.</p>
+<p>For example, 20% of a 100 kWh reading at 8 p.m. is 20 kWh. Each of the 12 cheapest intervals nearby takes 1.67 kWh.</p>
+<p>Using three hours saves less than putting everything into the single cheapest hour. It adds less load to any one interval, so it is easier for a site to follow and less likely to create a high new peak.</p><p>The saving is the difference in cost. Moving 1,000 kWh from an hour at 6¢ to an hour at 2¢:</p><p class="sum">1,000 kWh × (6¢ − 2¢) = $40</p>
 <p>When a property has several meters, each one is calculated separately. Usage, cost and savings are then added together.</p>
 <p>With at least 12 months of data, the report leads with the average saving per year: the total divided by the days covered, multiplied by 365. With less data it shows only the total, because usage and prices change with the seasons.</p>
-<h2>5. Range</h2><p>The four cheapest intervals can only be identified after the event, so the main estimate is close to the best achievable result. The report therefore also gives the saving from moving the same load to one fixed hour every day, 10 to 11 a.m. or 3 to 4 p.m.</p>
+<h2>5. Range</h2><p>The 12 cheapest intervals can only be identified after the event. A plan made in advance would usually save less under the same rules. As a check, the report also gives the saving from moving the same load to one fixed three-hour block every day, 10 a.m. to 1 p.m. or 1 to 4 p.m. These blocks are set in advance and are not held to the six-hour limit, so they can save more or less than the main estimate.</p>
 <h2>6. Highest load</h2><p>The highest load is the largest 15-minute reading, multiplied by four to give kilowatts. For several meters, the readings for each interval are added first. The result is usually lower than the sum of the separate peaks, because meters rarely peak at the same moment. Only intervals in which every meter has a reading are used.</p>
-<h2>7. Limits</h2><ul><li>Under a fixed-price contract, shifting load saves little or nothing on the energy charge.</li><li>Delivery, demand and supplier charges are excluded. Concentrating load in one hour can raise peak demand charges.</li><li>Past prices may not repeat. ERCOT changed how it sets real-time prices on December 5, 2025.</li><li>Risk probabilities describe the month's peak-load day, not every day.</li></ul>
+<h2>7. Limits</h2><ul><li>Under a fixed-price contract, shifting load saves little or nothing on the energy charge.</li><li>Delivery, demand and supplier charges are excluded. Moving load can still raise the monthly peak, and with it demand charges.</li><li>Past prices may not repeat. ERCOT changed how it sets real-time prices on December 5, 2025.</li><li>Risk probabilities describe the month's peak-load day, not every day.</li></ul>
 <h2>8. Definitions</h2><dl><dt>Energy Emergency Alert</dt><dd>ERCOT's emergency procedure when operating reserves run low. Level 1 applies below 2,500 MW, Level 2 below 2,000 MW and Level 3 below 1,500 MW. At Level 3 ERCOT can order controlled outages.</dd>
 <dt>Risk level</dt><dd>Our classification of each month by its highest hourly probability: Normal below 0.5%, Monitor 0.5% to 2%, Watch 2% to 10%, Elevated 10% or more. ERCOT itself treats 10% as the threshold for elevated risk.</dd>
 <dt>Load zone</dt><dd>A pricing area. The four competitive zones are North, Houston, South and West. The supplier can confirm which one applies.</dd>
 <dt>ESIID</dt><dd>Electric Service Identifier, the Texas name for the ID of a point where the utility delivers power. It usually matches one billing meter. One property can have several.</dd></dl>
 <h2>9. Sources</h2><p>ERCOT Monthly Outlook for Resource Adequacy; ERCOT historical real-time and day-ahead load zone prices.</p>
-<p><a href="analyze.html?202612212238">Run a usage analysis</a> or <a href="market.html?202612212238">view the market data</a></p></div></section>
+<p><a href="analyze.html?202612212342">Run a usage analysis</a> or <a href="market.html?202612212342">view the market data</a></p></div></section>
 
 </main>
 <footer><div class="wrap foot">
 <div><strong>Red Shield Consulting</strong><br>Eric Rothschild<br><a href="tel:+15127914283">512-791-4283</a><br><a href="mailto:eric@redshieldenergyservices.com">eric@redshieldenergyservices.com</a></div>
-<div class="links"><a href="analyze.html?202612212238">Usage analysis</a><a href="market.html?202612212238">Market data</a><a href="methodology.html?202612212238">Methodology</a><a href="services.html?202612212238">Services</a><a href="contact.html?202612212238">Contact</a></div>
+<div class="links"><a href="analyze.html?202612212342">Usage analysis</a><a href="market.html?202612212342">Market data</a><a href="methodology.html?202612212342">Methodology</a><a href="services.html?202612212342">Services</a><a href="contact.html?202612212342">Contact</a></div>
 <p>Savings figures are estimates from past usage and market prices, not a guarantee. They cover the energy price only and exclude delivery, demand and supplier charges. Red Shield Consulting is not affiliated with ERCOT.</p>
 </div></footer>
-<script src="js/config.js?202612212238"></script><script src="js/parse.js?202612212238"></script><script src="js/savings.js?202612212238"></script><script src="js/sample.js?202612212238"></script><script src="js/charts.js?202612212238"></script><script src="js/report.js?202612212238"></script><script src="js/app.js?202612212238"></script>
+<script src="js/config.js?202612212342"></script><script src="js/parse.js?202612212342"></script><script src="js/savings.js?202612212342"></script><script src="js/sample.js?202612212342"></script><script src="js/charts.js?202612212342"></script><script src="js/report.js?202612212342"></script><script src="js/app.js?202612212342"></script>
 </body>
 </html>
