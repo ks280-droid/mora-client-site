@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Methodology | Red Shield Consulting</title>
+<link rel="icon" href="img/icon.png">
+<link rel="stylesheet" href="css/site.css?202612212138">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="wrap bar">
+<a class="brand" href="index.html"><img src="img/logo.png" alt="Red Shield Consulting, home" width="133" height="52"></a>
+<button class="menu" id="menu" aria-expanded="false" aria-controls="nav">Menu</button>
+<nav id="nav" aria-label="Main"><a href="index.html" data-page="index">Home</a><a href="analyze.html" data-page="analyze">Usage analysis</a><a href="market.html" data-page="market">Market data</a><a href="services.html" data-page="services">Services</a><a href="contact.html" data-page="contact">Contact</a></nav>
+</div></header>
+<main id="main">
+<section class="title"><div class="wrap"><h1>Methodology</h1><p class="lead">How the usage analysis prices load, selects risk hours and estimates savings.</p><p class="asof"><strong>Applies to:</strong> ERCOT (Texas) &nbsp; <strong>Prices through:</strong> <span id="through"></span></p></div></section>
+<section><div class="wrap paper">
+<h2>1. Interval data</h2><p>The analysis reads 15-minute consumption in kilowatt-hours. It checks for gaps, repeated readings, revised readings and daylight saving changes, and reports what it finds. Generation returned to the grid is excluded.</p>
+<h2>2. Pricing</h2><p>Each reading is multiplied by ERCOT's published real-time settlement point price for the site's load zone in the same 15 minutes. The result is the cost of energy at market prices, which will differ from the bill of a customer on a fixed or blended contract.</p>
+<h2>3. Risk hours</h2><p>ERCOT's Monthly Outlook for Resource Adequacy estimates, for each hour of a month's peak-load day, the probability of an Energy Emergency Alert. ERCOT derives it from 10,000 simulations. We use the normal-conditions case and select the highest-probability hours in each month, up to three. Months with no hour above zero have no risk hours.</p>
+<p>We use these hours, and not the most expensive ones, because they can be planned for. The outlook is published about two months ahead. The most expensive hours are known only afterwards.</p>
+<h2>4. Load shifting</h2><p>The selected share of usage in the risk hours is moved to the four cheapest 15-minute intervals within six hours, on the same calendar day and outside the risk hours. Total consumption does not change.</p><p>The saving is the difference in cost. Moving 1,000 kWh from an hour at 6¢ to an hour at 2¢:</p><p class="sum">1,000 kWh × (6¢ − 2¢) = $40</p>
+<h2>5. Range</h2><p>The four cheapest intervals can only be identified after the event, so the main estimate is close to the best achievable result. The report therefore also gives the saving from moving the same load to one fixed hour every day, 10 to 11 a.m. or 3 to 4 p.m.</p>
+<h2>6. Limits</h2><ul><li>Under a fixed-price contract, shifting load saves little or nothing on the energy charge.</li><li>Delivery, demand and supplier charges are excluded. Concentrating load in one hour can raise peak demand charges.</li><li>Past prices may not repeat. ERCOT changed how it sets real-time prices on December 5, 2025.</li><li>Risk probabilities describe the month's peak-load day, not every day.</li></ul>
+<h2>7. Definitions</h2><dl><dt>Energy Emergency Alert</dt><dd>ERCOT's emergency procedure when operating reserves run low. Level 1 applies below 2,500 MW, Level 2 below 2,000 MW and Level 3 below 1,500 MW. At Level 3 ERCOT can order controlled outages.</dd>
+<dt>Risk level</dt><dd>Our classification of each month by its highest hourly probability: Normal below 0.5%, Monitor 0.5% to 2%, Watch 2% to 10%, Elevated 10% or more. ERCOT itself treats 10% as the threshold for elevated risk.</dd>
+<dt>Load zone</dt><dd>A pricing area. The four competitive zones are North, Houston, South and West. The supplier can confirm which one applies.</dd></dl>
+<h2>8. Sources</h2><p>ERCOT Monthly Outlook for Resource Adequacy; ERCOT historical real-time and day-ahead load zone prices.</p>
+<p><a href="analyze.html">Run a usage analysis</a> or <a href="market.html">view the market data</a></p></div></section>
+
+</main>
+<footer><div class="wrap foot">
+<div><strong>Red Shield Consulting</strong><br>Eric Rothschild<br><a href="tel:+15127914283">512-791-4283</a><br><a href="mailto:eric@redshieldenergyservices.com">eric@redshieldenergyservices.com</a></div>
+<div class="links"><a href="analyze.html">Usage analysis</a><a href="market.html">Market data</a><a href="methodology.html">Methodology</a><a href="services.html">Services</a><a href="contact.html">Contact</a></div>
+<p>Savings figures are estimates from past usage and market prices, not a guarantee. They cover the energy price only and exclude delivery, demand and supplier charges. Red Shield Consulting is not affiliated with ERCOT.</p>
+</div></footer>
+<script src="js/config.js?202612212138"></script><script src="js/parse.js?202612212138"></script><script src="js/savings.js?202612212138"></script><script src="js/sample.js?202612212138"></script><script src="js/charts.js?202612212138"></script><script src="js/report.js?202612212138"></script><script src="js/app.js?202612212138"></script>
+</body>
+</html>

@@ -4,37 +4,38 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<title>Analyze my usage | Red Shield Consulting</title>
+<title>Usage analysis | Red Shield Consulting</title>
 <link rel="icon" href="img/icon.png">
-<link rel="stylesheet" href="css/site.css?202612212119">
+<link rel="stylesheet" href="css/site.css?202612212138">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
 <header class="top"><div class="wrap bar">
-<a class="brand" href="index.html"><img src="img/logo.png" alt="Red Shield Consulting, home" width="154" height="60"></a>
+<a class="brand" href="index.html"><img src="img/logo.png" alt="Red Shield Consulting, home" width="133" height="52"></a>
 <button class="menu" id="menu" aria-expanded="false" aria-controls="nav">Menu</button>
-<nav id="nav" aria-label="Main"><a href="index.html" data-page="index">Home</a><a href="how-it-works.html" data-page="how-it-works">How it works</a><a href="contact.html" data-page="contact">Contact</a><a class="btn small" href="analyze.html" data-page="analyze" aria-current="page">Analyze my usage</a></nav>
+<nav id="nav" aria-label="Main"><a href="index.html" data-page="index">Home</a><a href="analyze.html" data-page="analyze" aria-current="page">Usage analysis</a><a href="market.html" data-page="market">Market data</a><a href="services.html" data-page="services">Services</a><a href="contact.html" data-page="contact">Contact</a></nav>
 </div></header>
 <main id="main">
-<section class="hero"><div class="wrap narrow">
-<h1>Analyze my usage</h1>
-<p class="lead">Add the 15-minute usage file for each of your sites. We'll show what moving some of your load would have saved.</p>
-<div class="drop" id="drop"><h2>Drop your files here</h2><p>CSV, XLS or XLSX</p>
-<input type="file" id="file" accept=".csv,.txt,.xls,.xlsx" multiple hidden><button class="btn" id="pick">Choose files</button><button class="btn line" id="sample">Try a sample</button>
-<p class="fine" style="margin:8px 0 0">Your files are read in this browser and are not uploaded.</p></div>
-<p class="fine" style="margin-top:16px">Need a file? Sign in to <a href="https://www.smartmetertexas.com/" target="_blank" rel="noopener">Smart Meter Texas</a> and export your 15-minute interval usage as CSV. You can also <button class="quiet" id="template">download our template</button>.</p>
+<section class="title"><div class="wrap"><h1>Usage analysis</h1><p class="lead">Load 15-minute interval data for one or more sites. The analysis prices each reading at the wholesale real-time price and estimates the value of shifting load out of high-risk hours.</p>
+<p class="asof"><strong>Market:</strong> ERCOT (Texas). For sites in other markets, <a href="contact.html">contact us</a>.</p></div></section>
+<section class="load"><div class="wrap"><div class="loader">
+<div class="drop" id="drop"><h2>Drop interval files here</h2><p>CSV, XLS or XLSX. Several files can be added together.</p>
+<input type="file" id="file" accept=".csv,.txt,.xls,.xlsx" multiple hidden><button class="btn" id="pick">Choose files</button></div>
+<div class="aside"><h3>Where to get the file</h3><p>Texas customers can sign in to <a href="https://www.smartmetertexas.com/" target="_blank" rel="noopener">Smart Meter Texas</a> and export 15-minute interval usage as CSV. Data from another source can be entered in <button class="quiet" id="template">our template</button>.</p>
+<h3>Privacy</h3><p>Files are processed in your browser. Nothing is uploaded.</p>
+<h3>No file to hand</h3><p><button class="quiet" id="sample">Open the sample analysis</button>, which uses invented usage data and actual market prices.</p></div></div>
 <div id="status" role="status" aria-live="polite"></div>
 <div id="sites"></div>
-<div class="actions" id="goRow" hidden><button class="btn" id="go">Show my results</button><button class="quiet" id="clear">Remove all files</button></div>
+<div class="actions" id="goRow" hidden><button class="btn" id="go">Run analysis</button><button class="quiet" id="clear">Remove all files</button></div>
 </div></section>
 <div class="wrap" id="results" hidden tabindex="-1"></div>
 
 </main>
 <footer><div class="wrap foot">
-<div><strong>Red Shield Consulting</strong><br>Energy management for Texas businesses</div>
-<div><a href="tel:+15127914283">512-791-4283</a><br><a href="mailto:eric@redshieldenergyservices.com">eric@redshieldenergyservices.com</a></div>
-<p>Savings are estimates from past usage and prices, not a guarantee. They cover the energy price only, not delivery, demand or supplier charges. Red Shield Consulting is not affiliated with ERCOT.</p>
+<div><strong>Red Shield Consulting</strong><br>Eric Rothschild<br><a href="tel:+15127914283">512-791-4283</a><br><a href="mailto:eric@redshieldenergyservices.com">eric@redshieldenergyservices.com</a></div>
+<div class="links"><a href="analyze.html">Usage analysis</a><a href="market.html">Market data</a><a href="methodology.html">Methodology</a><a href="services.html">Services</a><a href="contact.html">Contact</a></div>
+<p>Savings figures are estimates from past usage and market prices, not a guarantee. They cover the energy price only and exclude delivery, demand and supplier charges. Red Shield Consulting is not affiliated with ERCOT.</p>
 </div></footer>
-<script src="js/config.js?202612212119"></script><script src="js/parse.js?202612212119"></script><script src="js/savings.js?202612212119"></script><script src="js/sample.js?202612212119"></script><script src="js/charts.js?202612212119"></script><script src="js/report.js?202612212119"></script><script src="js/app.js?202612212119"></script>
+<script src="js/config.js?202612212138"></script><script src="js/parse.js?202612212138"></script><script src="js/savings.js?202612212138"></script><script src="js/sample.js?202612212138"></script><script src="js/charts.js?202612212138"></script><script src="js/report.js?202612212138"></script><script src="js/app.js?202612212138"></script>
 </body>
 </html>

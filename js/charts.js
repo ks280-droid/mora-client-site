@@ -1,7 +1,7 @@
 // SVG charts as strings, so the page and the PDF draw the same pictures. Plain hex colours: the PDF can't read CSS.
 window.RS = window.RS || {};
 (() => {
-  const C = { ink: "#1c2b38", text: "#445361", line: "#d8e2ea", blue: "#3f6f92", risk: "#f39a33", band: "#fdebd3", save: "#3f6f92" };
+  const C = { ink: "#1c2b38", text: "#445361", line: "#d8e2ea", blue: "#34617f", risk: "#f39a33", band: "#fdebd3", save: "#34617f" };
   const clock = (h) => { h %= 24; return h === 0 ? "midnight" : h === 12 ? "noon" : `${h % 12} ${h < 12 ? "a.m." : "p.m."}`; };
   /** [20,21,22] -> "7 to 10 p.m." */
   const windows = (hes) => {
@@ -28,17 +28,32 @@ window.RS = window.RS || {};
   function day(m) {
     const W = 1000, L = 62, tip = (i) => `${clock(i)} to ${clock(i + 1)}: ${Math.round(m.kw[i]).toLocaleString("en-US")} kW, ${(m.px[i] / 10).toFixed(1)}¢ per kWh${m.risk.includes(i + 1) ? " (risk hour)" : ""}`;
     return svg(W, 430, "Average usage and price for each hour of the day",
-      panel(m.kw, { W, L, top: 34, h: 145, risk: m.risk, title: "Your usage, kW", fmt: (v) => v.toLocaleString("en-US"), fill: C.blue, tip }) +
-      panel(m.px.map((v) => v / 10), { W, L, top: 232, h: 145, risk: m.risk, title: "Price of power, cents per kWh", fmt: (v) => `${+v.toFixed(2)}¢`, fill: "#8fb1c7", tip }) + axis(W, L, 400));
+      panel(m.kw, { W, L, top: 34, h: 145, risk: m.risk, title: "Average load, kW", fmt: (v) => v.toLocaleString("en-US"), fill: C.blue, tip }) +
+      panel(m.px.map((v) => v / 10), { W, L, top: 232, h: 145, risk: m.risk, title: "Average real-time price, cents per kWh", fmt: (v) => `${+v.toFixed(2)}¢`, fill: "#8fb1c7", tip }) + axis(W, L, 400));
   }
-  function price(px) {
-    const W = 560, L = 44, hi = px.map((v, i) => [v, i + 1]).sort((a, b) => b[0] - a[0]).slice(0, 4).map((x) => x[1]);
-    return svg(W, 285, "Average price of power for each hour of the day", panel(px.map((v) => v / 10), { W, L, top: 30, h: 215, risk: hi, title: "Average price, cents per kWh", fmt: (v) => `${v}¢`, fill: "#8fb1c7", tip: (i) => `${clock(i)} to ${clock(i + 1)}: ${(px[i] / 10).toFixed(1)}¢ per kWh` }) + axis(W, L, 268));
+  /** Lines over time or hour of day, drawn at the width given so text keeps its size. ticks = [[index, label]]. */
+  function lines({ W, label, series, ticks, tips }) {
+    const H = W < 600 ? 250 : 310, L = 46, top = 12, h = H - 44, n = series[0].vals.length, all = series.flatMap((s) => s.vals), max = Math.max(...all), min = Math.min(0, ...all), st = step(max - min), hi = Math.ceil(max / st) * st, lo = Math.floor(min / st) * st;
+    const x = (i) => L + ((W - L - 6) * (i + 0.5)) / n, y = (v) => top + h * (1 - (v - lo) / (hi - lo));
+    let g = "";
+    for (let v = lo; v <= hi + 1e-9; v += st) g += `<line x1="${L}" x2="${W}" y1="${y(v)}" y2="${y(v)}" stroke="${v === 0 ? "#8499a8" : C.line}" stroke-width="1"/>` + T(L - 8, y(v) + 5, `$${v}`, { a: "end", size: 13 });
+    for (const [i, t] of ticks) g += T(x(i), H - 8, t, { size: 13, a: i === 0 ? "start" : "middle" });
+    for (const s of series) g += `<polyline fill="none" stroke="${s.color}" stroke-width="2" stroke-linejoin="round" points="${s.vals.map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(" ")}"/>`;
+    const w = (W - L - 6) / n;
+    for (let i = 0; i < n; i++) g += `<rect class="hit" x="${x(i) - w / 2}" y="${top}" width="${w}" height="${h}" data-tip="${esc(tips(i))}"/>`;
+    return `<div class="legend">${series.map((s) => `<span><i style="background:${s.color}"></i>${esc(s.name)}</span>`).join("")}</div>` + svg(W, H, label, g);
+  }
+  const STOPS = [[0, 255, 255, 255], [0.1, 253, 243, 223], [0.2, 249, 217, 140], [0.45, 242, 181, 61], [0.7, 224, 108, 108], [1, 158, 42, 42]];
+  /** Chance of an emergency by month (rows, newest first) and hour. max is shared so every heatmap uses one scale. */
+  function heat(months, keys, max, short, long) {
+    const color = (v) => { const t = v / max; let i = 1; while (i < 5 && t > STOPS[i][0]) i++; const [a, b] = [STOPS[i - 1], STOPS[i]], f = (t - a[0]) / (b[0] - a[0]); return `rgb(${[1, 2, 3].map((k) => Math.round(a[k] + (b[k] - a[k]) * f))})`; };
+    return `<div class="scroll"><div class="heatmap"><span class="m"></span>${[...Array(24)].map((_, i) => `<span class="h">${i % 3 ? "" : clock(i)}</span>`).join("")}${keys.map((m) => `<span class="m">${short(m)}</span>` + months[m].eea.map((v, i) => `<span style="background:${color(v)}${v / max > 0.8 ? ";color:#fff" : ""}" data-tip="${long(m)}, ${windows([i + 1])}: ${(v * 100).toFixed(2)}% chance">${v >= 0.02 ? (v * 100 + 1e-9).toFixed(1) : ""}</span>`).join("")).join("")}</div></div>
+<div class="key"><span>0%</span><i style="background:linear-gradient(90deg,${STOPS.map(([t, ...c]) => `rgb(${c}) ${t * 100}%`).join(",")})"></i><span>${(max * 100).toFixed(1)}% chance. Values of 2% or more are printed.</span></div>`;
   }
   /** Two bars: what the moved load cost, and what it would have cost. */
   function compare(before, after, usd) {
     const W = 1000, max = Math.max(before, after, 1), X = 0, full = 760, bar = (y, v, label, fill) => { const w = Math.max(3, (full * Math.max(0, v)) / max); return T(X, y, label, { size: 17, fill: C.ink }) + `<rect x="${X}" y="${y + 12}" width="${w}" height="46" fill="${fill}"/>` + T(w + 16, y + 44, usd(v), { size: 26, b: 1, fill: C.ink }); };
-    return svg(W, 178, `Cost of the load you move: ${usd(before)} as used, ${usd(after)} after moving`, bar(20, before, "In the risk hours, as you used it", C.risk) + bar(112, after, "Moved to cheaper hours the same day", C.blue));
+    return svg(W, 178, `Cost of the load you move: ${usd(before)} as used, ${usd(after)} after moving`, bar(20, before, "In the risk hours, as used", C.risk) + bar(112, after, "Shifted to cheaper intervals the same day", C.blue));
   }
-  RS.charts = { day, price, compare, clock, windows, esc, C };
+  RS.charts = { day, lines, heat, compare, clock, windows, esc, C };
 })();
