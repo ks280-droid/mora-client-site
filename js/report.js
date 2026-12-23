@@ -5,7 +5,7 @@ window.RS = window.RS || {};
   /** Drawn on white first: PDF viewers show a halo around see-through edges. */
   const image = (u) => new Promise((ok, no) => { const i = new Image(); i.onerror = no; i.onload = () => { const k = document.createElement("canvas"); k.width = i.naturalWidth; k.height = i.naturalHeight; const g = k.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, k.width, k.height); g.drawImage(i, 0, 0); ok(k.toDataURL("image/png")); }; i.src = u; });
   const rule = (w = 515, color = C.line, t = 0.7) => ({ canvas: [{ type: "line", x1: 0, y1: 0, x2: w, y2: 0, lineWidth: t, lineColor: color }] });
-  const lines = { hLineWidth: (i, n) => (i === 0 ? 0 : i === 1 ? 1.2 : 0.5), vLineWidth: () => 0, hLineColor: (i) => (i === 1 ? C.blue : C.line), paddingLeft: () => 0, paddingRight: () => 8, paddingTop: () => 3, paddingBottom: () => 3 };
+  const lines = { hLineWidth: (i, n) => (i === 0 ? 0 : i === 1 ? 1.2 : 0.5), vLineWidth: () => 0, hLineColor: (i) => (i === 1 ? C.blue : C.line), paddingLeft: () => 0, paddingRight: () => 8, paddingTop: () => 1.5, paddingBottom: () => 1.5 };
   const b64 = async (u) => { const r = await fetch(u); if (!r.ok) throw new Error(u); const a = new Uint8Array(await r.arrayBuffer()); let t = ""; for (let i = 0; i < a.length; i += 8192) t += String.fromCharCode(...a.subarray(i, i + 8192)); return btoa(t); };
   /** The site's own lettering. It only holds Latin letters, so a site name in another script uses Roboto throughout. */
   async function fonts(latin) {
@@ -21,28 +21,30 @@ window.RS = window.RS || {};
     const face = await fonts(/^[\x20-\xff\u2010-\u2026]*$/.test(v.name + v.notes.join("")));
     const logo = await image("img/logo.png"), H = (t) => ({ text: t, style: "h2" });
     const table = (head, rows, widths, foot, left, fontSize = 10) => ({ layout: lines, fontSize, margin: [0, 6, 0, 0], table: { headerRows: 1, dontBreakRows: true, widths, body: [head.map((t, i) => ({ text: t, bold: true, color: C.ink, alignment: i && !left ? "right" : "left" })), ...rows.map((r) => r.map((t, i) => ({ text: t, noWrap: !i, alignment: i && !left ? "right" : "left" }))), ...(foot ? [foot.map((t, i) => ({ text: t, bold: true, color: C.ink, alignment: i && !left ? "right" : "left" }))] : [])] } });
-    const help = { unbreakable: true, margin: [0, v.years ? 5 : 10, 0, 0], table: { widths: ["*"], body: [[{ border: [false, false, false, false], fillColor: "#f1f4f6", margin: [12, 6, 12, 6], stack: [{ text: "To discuss these results", bold: true, color: C.ink, fontSize: 12 }, `${c.name}, ${c.company}: ${c.phone} or ${c.email}`] }]] } };
+    const help = { unbreakable: true, margin: [0, v.years ? 5 : 10, 0, 0], table: { widths: ["*"], body: [[{ border: [false, false, false, false], fillColor: "#f1f4f6", margin: [12, 6, 12, 6], stack: [{ text: "Review these results with us", bold: true, color: C.ink, fontSize: 12 }, `${c.name}, ${c.company}: ${c.phone} or ${c.email}`] }]] } };
     const doc = {
-      pageSize: "LETTER", pageMargins: [48, 36, 48, 50], info: { title: `Usage analysis: ${v.name}`, author: "Red Shield Consulting" },
+      pageSize: "LETTER", pageMargins: [48, 30, 48, 38], info: { title: `Usage analysis: ${v.name}`, author: "Red Shield Consulting" },
       defaultStyle: { font: "Text", fontSize: 10, color: C.text, lineHeight: 1.05 },
-      styles: { h1: { font: "Head", fontSize: 25, bold: true, color: C.ink, lineHeight: 1.12 }, h2: { font: "Head", fontSize: 16, bold: true, color: C.ink, margin: [0, 14, 0, 3] } },
-      footer: (p, n) => ({ margin: [48, 14, 48, 0], fontSize: 8, columns: [{ text: `${c.company}  |  ${c.phone}  |  ${c.email}` }, { text: `Page ${p} of ${n}`, alignment: "right", width: 70 }] }),
+      styles: { h1: { font: "Head", fontSize: 25, bold: true, color: C.ink, lineHeight: 1.12 }, h2: { font: "Head", fontSize: 16, bold: true, color: C.ink, margin: [0, 9, 0, 3] } },
+      footer: (p, n) => ({ margin: [48, 10, 48, 0], fontSize: 8, columns: [{ text: `${c.company}  |  ${c.phone}  |  ${c.email}` }, { text: `Page ${p} of ${n}`, alignment: "right", width: 70 }] }),
       content: [
         { columns: [{ image: logo, width: 118 }, { alignment: "right", margin: [0, 8, 0, 0], stack: [{ text: "Usage analysis report", bold: true, color: C.ink, fontSize: 11 }, v.made] }] },
         { ...rule(516, C.ink, 1.2), margin: [0, 12, 0, 14] },
-        { text: [{ text: v.name, bold: true, color: C.ink }, v.idText ? `  |  ${v.idText}` : "", `  |  ${v.zoneText}`, `  |  ${v.period}`], margin: [0, 0, 0, 8] },
-        { text: v.headline, style: "h1" }, { text: v.detail, margin: [0, 8, 0, 0], fontSize: 10.5 },
+        { text: [{ text: v.name, bold: true, color: C.ink }, v.idText ? ` · ${v.idText}` : "", ` · ${v.zoneText}`, ` · ${v.period}`, v.sample ? " · Made-up usage, actual market prices" : ""], margin: [0, 0, 0, 8] },
+        { text: v.headline, style: "h1" }, { text: v.detail + " Average price: " + v.averagePrice + ".", margin: [0, 8, 0, 0], fontSize: 10.5 },
         ...(v.years ? [table(v.years.head, v.years.rows, ["*", "auto", "auto", "auto"], v.years.foot)] : []),
-        H(v.costTitle), { ...pic(RS.charts.compare(v.before, v.after, v.usd), v.years ? 300 : 370), margin: [0, 6, 0, 0] }, { text: v.rangeText, margin: [0, 4, 0, 0] },
-        H(v.dayTitle), { text: v.dayText, margin: [0, 0, 0, 8] }, pic(RS.charts.day(v.month), v.years ? 385 : 516),
+        H(v.costTitle), { ...pic(RS.charts.compare(v.before, v.after, v.usd), v.years ? 365 : 370), margin: [0, 6, 0, 0] }, { text: v.rangeText, margin: [0, 4, 0, 0] },
+        H(v.dayTitle), { text: v.dayText, margin: [0, 0, 0, 8] }, pic(RS.charts.day(v.month), v.years ? 400 : 516),
         help,
-        { ...H("Hours to avoid in the coming months"), pageBreak: "before", margin: [0, 0, 0, 3] },
-        table(["Month", "Level", "Hours to avoid", "Highest chance of a grid emergency"], v.plan.map((o) => [o.name, o.level, o.avoid, o.chance]), [90, 60, "*", "auto"], null, true),
+        { ...H("Upcoming hours to watch"), pageBreak: "before", margin: [0, 0, 0, 3] },
+        { text: v.outlookIntro, fontSize: 9 }, { text: v.levelKey, fontSize: 9, margin: [0, 4, 0, 0] },
+        table(["Month", "Level", "Hours to watch", "Highest chance of a grid emergency"], v.plan.map((o) => [o.name, o.level, o.avoid, o.chance]), [90, 60, "*", "auto"], null, true),
+        ...[...new Set(v.plan.filter(o => o.tier && o.tier !== "NORMAL").map(o => o.level + ": " + o.todo))].map(text => ({ text, fontSize: 9 })),
         ...(v.stress ? [{ text: v.stress, margin: [0, 7, 0, 0] }] : []),
-        H("Highest load"), { text: v.peakText }, { text: v.peakNote, margin: [0, 3, 0, 0], fontSize: 9 },
-        ...(v.meters ? [H("Results by meter"), table(v.meters.head, v.meters.rows, ["*", "auto", "auto", "auto", "auto", "auto"], v.meters.foot), { text: v.meterPeaks, margin: [0, 5, 0, 0], fontSize: 9 }] : []),
-        H("Results by month"), table(v.table.head, v.table.rows, ["auto", "*", "auto", "auto", "auto", "auto", "auto"], v.table.foot, false, 9),
-        { unbreakable: true, stack: [H("Method"), { ol: v.method, margin: [0, 2, 0, 0] }, { text: v.caveat, margin: [0, 8, 0, 0] }, ...(v.notes.length ? [{ text: "About your data: " + v.notes.join(" "), margin: [0, 6, 0, 0] }] : [])] },
+        H("Your peak demand"), { text: v.peakText }, { text: v.peakNote, margin: [0, 3, 0, 0], fontSize: 9 },
+        ...(v.meters ? [H("Results by meter"), table(v.meters.head, v.meters.rows, ["*", 65, 65, 66, 60, 54], v.meters.foot), { text: v.meterPeaks, margin: [0, 5, 0, 0], fontSize: 9 }] : []),
+        H("Results by month"), table(v.table.head, v.table.rows, ["auto", "*", 52, 54, 63, 53, 46], v.table.foot, false, 9),
+        { unbreakable: true, fontSize: 9, stack: [H("Method"), { ol: v.method, margin: [0, 2, 0, 0] }, H("About these estimates"), { text: v.caveat }, ...(v.notes.length ? [{ text: "About your data: " + v.notes.join(" "), margin: [0, 6, 0, 0] }] : [])] },
       ],
     };
     return pdfMake.createPdf(doc, null, face, pdfMake.vfs);

@@ -28,10 +28,10 @@ window.RS = window.RS || {};
 
   /** Average day: usage above price, risk hours in orange. */
   function day(m) {
-    const W = 1000, L = 62, tip = (i) => m.n && !m.n[i] ? `${clock(i)} to ${clock(i + 1)}: no readings` : `${clock(i)} to ${clock(i + 1)}: ${load(m.kw[i])}, ${(m.px[i] / 10).toFixed(1)}¢ per kWh${m.risk.includes(i + 1) ? " (risk hour)" : ""}`;
+    const W = 1000, L = 62, tip = (i) => m.n && !m.n[i] ? `${clock(i)} to ${clock(i + 1)}: no readings` : `${clock(i)} to ${clock(i + 1)}: ${load(m.kw[i])}, $${m.px[i].toFixed(2)} per MWh${m.risk.includes(i + 1) ? " (high-risk hour)" : ""}`;
     return svg(W, 430, "Average usage and price for each hour of the day",
-      panel(m.kw, { W, L, top: 34, h: 145, risk: m.risk, title: "Average load, kW", fmt: (v) => v.toLocaleString("en-US"), fill: C.blue, tip }) +
-      panel(m.px.map((v) => v / 10), { W, L, top: 232, h: 145, risk: m.risk, title: "Average real-time price, cents per kWh", fmt: (v) => `${+v.toFixed(2)}¢`, fill: "#8fb1c7", tip }) + axis(W, L, 400));
+      panel(m.kw, { W, L, top: 34, h: 145, risk: m.risk, title: "Average usage, kW", fmt: (v) => v.toLocaleString("en-US"), fill: C.blue, tip }) +
+      panel(m.px, { W, L, top: 232, h: 145, risk: m.risk, title: "Average real-time price, $ per MWh", fmt: (v) => `$${+v.toFixed(2)}`, fill: "#8fb1c7", tip }) + axis(W, L, 400));
   }
   /** Lines over time or hour of day, drawn at the width given so text keeps its size. ticks = [[index, label]]. */
   function lines({ W, label, series, ticks, tips }) {
@@ -49,13 +49,13 @@ window.RS = window.RS || {};
   /** Chance of an emergency by month (rows, in the order given) and hour. max is shared so every heatmap uses one scale. */
   function heat(months, keys, max, short, long, print) {
     const color = (v) => { const t = v / max; let i = 1; while (i < 5 && t > STOPS[i][0]) i++; const [a, b] = [STOPS[i - 1], STOPS[i]], f = (t - a[0]) / (b[0] - a[0]); return `rgb(${[1, 2, 3].map((k) => Math.round(a[k] + (b[k] - a[k]) * f))})`; };
-    return `<div class="scroll"><div class="heatmap"><span class="m"></span>${[...Array(24)].map((_, i) => `<span class="h">${i % 3 ? "" : clock(i)}</span>`).join("")}${keys.map((m) => `<span class="m">${short(m)}</span>` + months[m].eea.map((v, i) => `<span style="background:${color(v)}${v / max > 0.8 ? ";color:#fff" : ""}" data-tip="${long(m)}, ${windows([i + 1])}: ${(v * 100).toFixed(2)}% chance">${v >= print ? (v * 100 + 1e-9).toFixed(1) : ""}</span>`).join("")).join("")}</div></div>
-<div class="key"><span>0%</span><i style="background:linear-gradient(90deg,${STOPS.map(([t, ...c]) => `rgb(${c}) ${t * 100}%`).join(",")})"></i><span>${(max * 100).toFixed(1)}% chance. Values of ${print * 100}% or more are printed.</span></div>`;
+    return `<div class="scroll"><div class="heatmap"><span class="m"></span>${[...Array(24)].map((_, i) => `<span class="h">${i % 3 ? "" : clock(i)}</span>`).join("")}${keys.map((m) => `<span class="m">${short(m)}</span>` + months[m].eea.map((v, i) => `<span style="background:${color(v)}${v / max > 0.8 ? ";color:#fff" : ""}" data-tip="${long(m)}, ${windows([i + 1])}: ${(v * 100).toFixed(2)}% chance">${v >= print ? (v * 100 + 1e-9).toFixed(1) + "%" : ""}</span>`).join("")).join("")}</div></div>
+<div class="key"><i style="background:linear-gradient(90deg,${STOPS.map(([t, ...c]) => `rgb(${c}) ${t * 100}%`).join(",")})"></i><span>Estimated chance of a grid emergency, 0% to ${(max * 100).toFixed(1)}%. Only values of ${print * 100}% or more are labeled. A blank cell does not mean zero risk.</span></div>`;
   }
   /** Two bars: what the moved load cost, and what it would have cost. */
   function compare(before, after, usd) {
     const W = 1000, max = Math.max(before, after, 1), X = 0, full = 760, bar = (y, v, label, fill) => { const w = Math.max(3, (full * Math.max(0, v)) / max); return T(X, y, label, { size: 17, fill: C.ink }) + `<rect x="${X}" y="${y + 12}" width="${w}" height="46" fill="${fill}"/>` + T(w + 16, y + 44, usd(v), { size: 26, b: 1, fill: C.ink }); };
-    return svg(W, 178, `Cost of the load you move: ${usd(before)} as used, ${usd(after)} after moving`, bar(20, before, "In the risk hours, as used", C.risk) + bar(112, after, "Shifted to cheaper intervals the same day", C.blue));
+    return svg(W, 178, `Cost of the usage you move: ${usd(before)} as used, ${usd(after)} after moving`, bar(20, before, "During high-risk hours", C.risk) + bar(112, after, "At cheaper times the same day", C.blue));
   }
   RS.charts = { load, day, lines, heat, compare, clock, windows, esc, C };
 })();
