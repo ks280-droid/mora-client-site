@@ -27,16 +27,15 @@ ${field("smt-provider", "retailProvider", "Current retail electric provider", 'a
 <fieldset class="smt-meters"><legend>Meters</legend><p>Both numbers are usually on your electricity bill. Add each meter you want in the report.</p><div id="smtMeters"></div>
 <button type="button" class="quiet smt-add" id="smtAdd">Add another meter</button></fieldset>
 <label class="smt-consent" for="smt-consent"><input type="checkbox" id="smt-consent" name="consent" aria-describedby="smt-consent-err" required><span>${CONSENT}</span></label><span class="smt-err" id="smt-consent-err"></span>
-<p class="hint">Checking this box doesn’t replace the approval email from Smart Meter Texas.</p>
 <div id="smtStatus" role="alert"></div>
 <div class="actions"><button class="btn" id="smtSend">${sendLabel}</button><span>Prefer to talk? Call ${tel}</span></div></form><div id="smtReview" hidden></div>`;
 
   const reviewHtml = `<p><strong>Your request hasn’t been sent yet.</strong> To send it:</p>
-<ol><li>Check the details below, then copy the request.</li><li>Open an email to ${c.name} at ${mail}.</li><li>Paste the request into the email and send it.</li></ol>
+<ol><li>Check the details below, then copy the request.</li><li>Open an email to ${c.name} at ${mail}.</li><li>The email opens with only a subject line, so paste the request in and send it.</li></ol>
 <label for="smtText">Your request</label><textarea id="smtText" readonly spellcheck="false"></textarea>
 <div class="actions"><button type="button" class="btn" id="smtCopy">Copy request</button><a class="btn line" href="${draft}">Open email</a><button type="button" class="quiet" id="smtEdit">Edit details</button></div>
 <div id="smtCopied" role="status"></div>
-<p class="hint">The email opens with only a subject line, so you need to paste the request in. If it doesn’t open, write to ${mail}. If you’d rather not email these details, call ${tel}.</p>
+<p class="hint">If you’d rather not email these details, call ${tel}.</p>
 <p>After we get your email, we’ll request access. Smart Meter Texas will then email you separately, and we can’t get your data until you approve that email.</p>`;
 
   const dlg = document.createElement("dialog"); dlg.className = "smt"; dlg.setAttribute("aria-labelledby", "smtTitle");

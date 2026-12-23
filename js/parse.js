@@ -120,8 +120,8 @@ window.RS = window.RS || {};
         } else { readings.push({ utc: a.utc, wall, ...s.v[s.v.length - 1] }); dup += s.v.length - 1; }
       }
       if (!readings.length) { unusable(m.surplus ? "This file only has solar surplus readings. We need the consumption readings." : "We couldn't find any usage readings in this file."); continue; }
-      if (readings.length > 8 && (minutes.size !== 4 || [...minutes].some((x) => x % 15))) {
-        unusable(minutes.size === 1 ? "This file has hourly readings. We need 15-minute readings." : "These readings aren't on a 15-minute schedule. We need 15-minute readings."); continue;
+      if ([...minutes].some((x) => x % 15) || (readings.length > 1 && minutes.size === 1) || (readings.length > 8 && minutes.size !== 4)) {
+        unusable(minutes.size === 1 && minutes.has(0) ? "This file has hourly readings. We need 15-minute readings." : "These readings aren't on a 15-minute schedule. We need 15-minute readings."); continue;
       }
       readings.sort((a, b) => a.utc - b.utc);
       const first = readings[0], last = readings[readings.length - 1];

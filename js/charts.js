@@ -11,16 +11,18 @@ window.RS = window.RS || {};
   };
   /** 694.8 -> "695 kW"; small loads keep a decimal. */
   const load = (kw) => `${kw.toLocaleString("en-US", { maximumFractionDigits: kw < 10 ? 1 : 0 })} kW`;
-  const step = (max) => { const p = 10 ** Math.floor(Math.log10(max / 3)); return [1, 2, 5, 10].map((k) => k * p).find((s) => max / s <= 4) || 10 * p; };
+  const step = (max) => { if (!max) return 1; const p = 10 ** Math.floor(Math.log10(max / 3)); return [1, 2, 5, 10].map((k) => k * p).find((s) => max / s <= 4) || 10 * p; };
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
   const T = (x, y, s, o = {}) => `<text x="${x}" y="${y}" font-size="${o.size || 14}" fill="${o.fill || C.text}" text-anchor="${o.a || "start"}"${o.b ? ' font-weight="bold"' : ""}>${esc(s)}</text>`;
 
   function panel(vals, o) {
-    const { W, L, top, h, risk, title, fmt, fill } = o, w = (W - L) / 24, max = Math.max(...vals, 0.001), st = step(max), cap = Math.ceil(max / st) * st, y = (v) => top + h * (1 - Math.max(0, v) / cap);
+    const { W, L, top, h, risk, title, fmt, fill } = o, w = (W - L) / 24, min = Math.min(...vals, 0), max = Math.max(...vals, min === 0 ? 0.001 : 0);
+    const st = step(max - min), low = Math.floor(min / st), high = Math.ceil(max / st);
+    const y = (v) => top + h * (high - v / st) / (high - low);
     let g = T(0, top - 14, title, { b: 1, fill: C.ink, size: 15 });
     for (const r of risk) g += `<rect x="${L + (r - 1) * w}" y="${top}" width="${w + 0.5}" height="${h}" fill="${C.band}"/>`;
-    for (let i = 0; i * st <= cap + 1e-9; i++) g += `<line x1="${L}" x2="${W}" y1="${y(i * st)}" y2="${y(i * st)}" stroke="${C.line}" stroke-width="1"/>` + T(L - 10, y(i * st) + 5, fmt(i * st), { a: "end", size: 13 });
-    vals.forEach((v, i) => { g += `<rect x="${L + i * w + 4}" y="${y(v)}" width="${w - 8}" height="${top + h - y(v)}" fill="${risk.includes(i + 1) ? C.risk : fill}"${o.tip ? ` data-tip="${esc(o.tip(i))}"` : ""}/>`; });
+    for (let i = low; i <= high; i++) g += `<line x1="${L}" x2="${W}" y1="${y(i * st)}" y2="${y(i * st)}" stroke="${C.line}" stroke-width="1"/>` + T(L - 10, y(i * st) + 5, fmt(i * st), { a: "end", size: 13 });
+    vals.forEach((v, i) => { g += `<rect x="${L + i * w + 4}" y="${y(Math.max(0, v))}" width="${w - 8}" height="${Math.abs(y(0) - y(v))}" fill="${risk.includes(i + 1) ? C.risk : fill}"${o.tip ? ` data-tip="${esc(o.tip(i))}"` : ""}/>`; });
     return g;
   }
   const axis = (W, L, y) => [0, 6, 12, 18].map((h) => T(L + (h * (W - L)) / 24, y, clock(h), { size: 13 })).join("") + T(W, y, "midnight", { a: "end", size: 13 });
@@ -36,7 +38,7 @@ window.RS = window.RS || {};
   /** Lines over time or hour of day, drawn at the width given so text keeps its size. ticks = [[index, label]]. */
   function lines({ W, label, series, ticks, tips }) {
     const H = W < 600 ? 250 : 310, L = 46, top = 12, h = H - 44, n = series[0].vals.length, all = series.flatMap((s) => s.vals), max = Math.max(...all), min = Math.min(0, ...all), st = step(max - min), hi = Math.ceil(max / st) * st, lo = Math.floor(min / st) * st;
-    const x = (i) => L + ((W - L - 6) * (i + 0.5)) / n, y = (v) => top + h * (1 - (v - lo) / (hi - lo));
+    const x = (i) => L + ((W - L - 6) * (i + 0.5)) / n, y = (v) => top + h * (1 - (v - lo) / (hi - lo || 1));
     let g = "";
     for (let v = lo; v <= hi + 1e-9; v += st) g += `<line x1="${L}" x2="${W}" y1="${y(v)}" y2="${y(v)}" stroke="${v === 0 ? "#8499a8" : C.line}" stroke-width="1"/>` + T(L - 8, y(v) + 5, `$${v}`, { a: "end", size: 13 });
     for (const [i, t] of ticks) g += T(x(i), H - 8, t, { size: 13, a: i === 0 ? "start" : "middle" });

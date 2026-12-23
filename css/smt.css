@@ -8,7 +8,7 @@
 .smt input[type=text],.smt input[type=email]{min-height:44px}.smt input[aria-invalid=true]{border-color:#b3261e;box-shadow:0 0 0 1px #b3261e}
 .smt-err{display:block;margin-top:5px;font-size:15px;font-weight:600;color:#b3261e}.smt-err:empty{display:none}
 .smt fieldset{border:0;padding:0;margin:0;min-width:0}.smt-meters{margin-top:28px!important}.smt-meters>legend{padding:0;font-weight:700;color:var(--ink)}
-.smt-meter{border-top:1px solid var(--line)!important;padding:14px 0 18px!important}.smt-meter>legend{float:left;padding:0;font-weight:600;color:var(--ink)}.smt-meter .smt-remove{float:right;min-height:28px}.smt-meter .grid{clear:both;margin:0;padding-top:10px}
+.smt-meter{border-top:1px solid var(--line)!important;padding:14px 0 18px!important}.smt-meter>legend{float:left;padding:0;font-weight:600;color:var(--ink)}.smt-meter .smt-remove{float:right;min-height:44px;margin-top:-10px}.smt-meter .grid{clear:both;margin:0;padding-top:10px}
 .smt-add{min-height:44px}
 .smt-consent{display:grid;grid-template-columns:22px 1fr;gap:12px;align-items:start;margin-top:22px;padding:16px;background:#f6f8fa;border:1px solid var(--line);font-size:16px;font-weight:400;line-height:1.45;cursor:pointer}.smt-consent input{width:22px;height:22px;margin:0;accent-color:var(--blue)}
 .smt textarea{resize:vertical;line-height:1.45}.smt .actions{margin-top:22px}

@@ -1,4 +1,4 @@
-// The savings method. Same steps as scripts/savings.py, which the tests compare it with.
+// ERCOT interval pricing, savings and demand calculations.
 window.RS = window.RS || {};
 (() => {
   const TOP_HOURS = 3, WINDOW = 360, FLAG = 0.01, CAP = 5000, SPREAD = 12, FIXED = [11, 14]; // SPREAD: 15-minute intervals the moved load is shared over. FIXED: first hour of each three-hour block
@@ -8,9 +8,9 @@ window.RS = window.RS || {};
 
   /** price(utcMinute) for one zone, loading only the years needed. File: {start: UTC minute, p: $/MWh x 100}. */
   async function prices(zone, fromUtc, toUtc) {
-    const have = (await risk()).price_years, y = (u) => new Date((u - 360) * 60000).getUTCFullYear(), files = [];
-    for (let k = y(fromUtc); k <= y(toUtc); k++) if (have.includes(k)) files.push(await get(`data/prices/${zone}_${k}.json`));
-    return (u) => { for (const f of files) { const i = (u - f.start) / 15; if (i >= 0 && i < f.p.length) return f.p[i] / 100; } return null; };
+    const have = (await risk()).price_years, y = (u) => new Date((u - 360) * 60000).getUTCFullYear(), years = have.filter(k => k >= y(fromUtc) && k <= y(toUtc));
+    const files = await Promise.all(years.map(k => get(`data/prices/${zone}_${k}.json`)));
+    return (u) => { for (const f of files) { const i = (u - f.start) / 15; if (i >= 0 && i < f.p.length) return f.p[i] == null ? null : f.p[i] / 100; } return null; };
   }
 
   /** The month's riskiest hours: up to three hour-endings with the highest emergency chance above zero. */
@@ -18,29 +18,46 @@ window.RS = window.RS || {};
 
   /** Everything is worked out for moving 100% of risk-hour usage; the page multiplies by the chosen share. */
   function analyse(meter, price, months) {
-    const by = {}, days = {}; let noPrice = 0;
+    const by = {}, days = {}, readings = []; let noPrice = 0;
     for (const r of meter.readings) {
       const p = price(r.utc), date = RS.parse.wallDate(r.wall), month = date.slice(0, 7);
       if (p == null || !months[month]) { noPrice++; continue; }
+      readings.push(r);
       const he = Math.floor((r.wall % 1440) / 60) + 1;
       const m = by[month] || (by[month] = { month, risk: topHours(months[month].eea), kwh: 0, cost: 0, riskKwh: 0, riskCost: 0, saved: 0, days: new Set(), kw: Array(24).fill(0), px: Array(24).fill(0), n: Array(24).fill(0) });
       m.days.add(date); m.kwh += r.kwh; m.cost += (r.kwh * p) / 1000;
       m.kw[he - 1] += r.kwh * 4; m.px[he - 1] += p; m.n[he - 1]++;
-      const isRisk = m.risk.includes(he); if (isRisk) { m.riskKwh += r.kwh; m.riskCost += (r.kwh * p) / 1000; }
-      (days[date] || (days[date] = { month, rows: [] })).rows.push({ utc: r.utc, kwh: r.kwh, p, he, isRisk });
+      if (!m.risk.includes(he)) continue;
+      m.riskKwh += r.kwh;
+      m.riskCost += (r.kwh * p) / 1000;
+      const midnight = r.wall - r.wall % 1440;
+      (days[date] ||= { month, midnight, src: [] }).src.push({ utc: r.utc, kwh: r.kwh, p });
     }
     const fixed = Object.fromEntries(FIXED.map((h) => [h, 0]));
-    for (const d of Object.values(days)) {
-      const src = d.rows.filter((x) => x.isRisk), dst = d.rows.filter((x) => !x.isRisk);
+    // A destination needs a market price, even if its meter reading is missing.
+    // Use the same Central clock conversion as the file parser, including both fall hours.
+    for (const { month, midnight, src } of Object.values(days)) {
+      const rows = [], risk = by[month].risk;
+      for (let hour = 0; hour < 24; hour++) {
+        const wall = midnight + hour * 60;
+        const first = RS.parse.toUtc(wall, false);
+        if (first.kind === "skipped") continue;
+        const starts = first.kind === "repeated" ? [first.utc, RS.parse.toUtc(wall, true).utc] : [first.utc];
+        for (const start of starts) for (let utc = start; utc < start + 60; utc += 15) {
+          const p = price(utc);
+          if (p != null) rows.push({ utc, p, he: hour + 1 });
+        }
+      }
+      const dst = rows.filter(x => !risk.includes(x.he));
       for (const s of src) {
         const near = dst.filter((x) => Math.abs(x.utc - s.utc) <= WINDOW).map((x) => x.p).sort((a, b) => a - b).slice(0, SPREAD);
-        if (near.length) by[d.month].saved += (s.kwh * (s.p - near.reduce((a, b) => a + b, 0) / near.length)) / 1000;
+        if (near.length) by[month].saved += (s.kwh * (s.p - near.reduce((a, b) => a + b, 0) / near.length)) / 1000;
       }
-      for (const h of FIXED) { const t = d.rows.filter((x) => x.he >= h && x.he < h + 3); if (t.length) { const a = t.reduce((q, x) => q + x.p, 0) / t.length; for (const s of src) fixed[h] += (s.kwh * (s.p - a)) / 1000; } }
+      for (const h of FIXED) { const t = rows.filter((x) => x.he >= h && x.he < h + 3); if (t.length) { const a = t.reduce((q, x) => q + x.p, 0) / t.length; for (const s of src) fixed[h] += (s.kwh * (s.p - a)) / 1000; } }
     }
     const list = Object.values(by).sort((a, b) => (a.month < b.month ? -1 : 1));
     for (const m of list) { m.days = m.days.size; m.kw = m.kw.map((v, i) => (m.n[i] ? v / m.n[i] : 0)); m.px = m.px.map((v, i) => (m.n[i] ? v / m.n[i] : 0)); }
-    return { months: list, fixed, noPrice, total: sum(list) };
+    return { months: list, fixed, noPrice, total: sum(list), readings };
   }
   const sum = (list) => list.reduce((t, m) => { for (const k of ["kwh", "cost", "riskKwh", "riskCost", "saved"]) t[k] += m[k]; return t; }, { kwh: 0, cost: 0, riskKwh: 0, riskCost: 0, saved: 0 });
 
