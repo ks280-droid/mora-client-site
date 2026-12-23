@@ -38,6 +38,23 @@ def run(browser):
         page.wait_for_load_state("networkidle")
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), path
 
+    for width in [320, 1366]:
+        page.set_viewport_size({"width": width, "height": 740})
+        visit("analyze.html")
+        button = at(".smt-float")
+        expect(button).to_be_in_viewport()
+        initial = button.bounding_box()
+        page.evaluate("window.scrollTo(0, document.body.scrollHeight)")
+        page.wait_for_function("scrollY + innerHeight >= document.body.scrollHeight - 1")
+        assert button.bounding_box() == initial
+        assert 44 <= initial["height"] <= 64
+        assert at("footer p").last.bounding_box()["y"] + at("footer p").last.bounding_box()["height"] < initial["y"]
+        button.click()
+        expect(at("dialog")).to_be_visible()
+        expect(button).to_be_hidden()
+        page.keyboard.press("Escape")
+        expect(button).to_be_focused()
+
     visit("analyze.html#sample")
     expect(at("#top")).to_contain_text("$2,054")
     with page.expect_download() as download:
