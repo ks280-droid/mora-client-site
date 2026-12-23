@@ -124,6 +124,17 @@ def run(browser):
     expect(at(".asof")).to_contain_text("unavailable")
     failures.clear()
 
+    for width in [320, 390, 1366]:
+        page.set_viewport_size({"width": width, "height": 740})
+        visit("index.html")
+        primary = at(".cover .actions .btn").first
+        expect(primary).to_have_text("Request my usage data")
+        expect(primary).to_be_in_viewport(ratio=1)
+        primary.click()
+        expect(at("#smtForm")).to_be_visible()
+        page.keyboard.press("Escape")
+        expect(primary).to_be_focused()
+
     visit("index.html#smt")
     page.click("#smtSend")
     expect(at("#smt-name")).to_have_attribute("aria-invalid", "true")
