@@ -38,11 +38,10 @@ def run(browser):
         page.wait_for_load_state("networkidle")
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), path
 
-    for width in [320, 1366]:
-        page.set_viewport_size({"width": width, "height": 740})
-        visit("analyze.html")
+    def check_floating_request():
         button = at(".smt-float")
-        expect(button).to_be_in_viewport()
+        expect(button).to_have_text("Request my usage data")
+        expect(button).to_be_in_viewport(ratio=1)
         initial = button.bounding_box()
         page.evaluate("window.scrollTo(0, document.body.scrollHeight)")
         page.wait_for_function("scrollY + innerHeight >= document.body.scrollHeight - 1")
@@ -50,10 +49,17 @@ def run(browser):
         assert 44 <= initial["height"] <= 64
         assert at("footer p").last.bounding_box()["y"] + at("footer p").last.bounding_box()["height"] < initial["y"]
         button.click()
-        expect(at("dialog")).to_be_visible()
+        expect(at("#smtForm")).to_be_visible()
         expect(button).to_be_hidden()
         page.keyboard.press("Escape")
         expect(button).to_be_focused()
+
+    pages = ["index", "market", "analyze", "services", "contact", "methodology", "how-it-works"]
+    for width in [320, 1366]:
+        page.set_viewport_size({"width": width, "height": 740})
+        for name in pages:
+            visit(name + ".html")
+            check_floating_request()
 
     visit("analyze.html#sample")
     expect(at("#top")).to_contain_text("$2,054")
@@ -98,7 +104,7 @@ def run(browser):
         expect(at("#peak")).to_contain_text("8 kW")
         page.click("#clear")
 
-    for name in ["index", "market", "analyze", "services", "contact", "methodology", "how-it-works"]:
+    for name in pages:
         page.set_viewport_size({"width": 375, "height": 812})
         visit(name + ".html")
         expect(at("h1")).to_be_visible()
