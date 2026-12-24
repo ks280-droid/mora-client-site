@@ -46,7 +46,7 @@
     $("property").innerHTML = !ms.length ? "" : `<div class="property"><h3>${esc(state.file)}</h3>${many ? "" : `<div class="fine">${[state.sample ? "Made-up usage, actual market prices" : esc(ms[0].label), about(ms[0])].filter(Boolean).join(" · ")}</div>`}${list(whole)}
 ${many ? `<fieldset class="meters"><legend>This file has ${ms.length} meters. Ticked meters are analyzed together as one property. Untick any that belong elsewhere.</legend>${ms.map((m) => `<div><label><input type="checkbox" data-key="${m.key}"${m.on ? " checked" : ""}${m.unusable ? " disabled" : ""}><span>${esc(m.label)}</span><span class="fine">${about(m)}</span></label>${list(m.notes.filter((n) => !n.whole))}</div>`).join("")}</fieldset><p class="fine" id="dates"></p>` : list(ms[0].notes.filter((n) => !n.whole))}
 <div class="grid"><label>Property name<input type="text" id="name" maxlength="60" value="${esc(state.name)}"></label>
-<label>Load zone<select id="zone"><option value="">Choose your zone</option>${Object.entries(config.zones).map(([k, v]) => `<option value="${k}"${k === state.zone ? " selected" : ""}>${v}</option>`).join("")}</select><span class="hint">${state.guessed ? "Suggested from the meter number. Please confirm it with your supplier." : 'The ERCOT pricing area for your site. Not sure which is yours? Ask your supplier or <a href="contact.html?202612231659" target="_blank">contact us</a>.'}</span></label></div></div>`;
+<label>Load zone<select id="zone"><option value="">Choose your zone</option>${Object.entries(config.zones).map(([k, v]) => `<option value="${k}"${k === state.zone ? " selected" : ""}>${v}</option>`).join("")}</select><span class="hint">${state.guessed ? "Suggested from the meter number. Please confirm it with your supplier." : 'The ERCOT pricing area for your site. Not sure which is yours? Ask your supplier or <a href="contact.html?202612241230" target="_blank">contact us</a>.'}</span></label></div></div>`;
     datesNote();
   }
   function datesNote() { if ($("dates")) $("dates").textContent = ticked().length > 1 && mixedDates(ticked()) ? "The ticked meters cover different dates. Totals add up whatever each meter has." : ""; }
@@ -142,14 +142,14 @@ ${many ? `<fieldset class="meters"><legend>This file has ${ms.length} meters. Ti
     box.innerHTML = `<div id="top"></div>
 <div class="tools">${state.results.length > 1 ? `<label>Show<select id="view"><option value="all">Whole property</option>${state.results.map((r) => `<option value="${r.meter.key}">${esc(r.meter.label)}</option>`).join("")}</select></label>` : ""}
 <label>How much of your high-risk-hour usage could you move? <span id="pct"></span><input type="range" id="share" min="5" max="50" step="5"></label></div>
-<div class="actions" style="margin-bottom:44px"><button class="btn" id="pdf">Download PDF report</button><a href="contact.html?202612231659">Review these results with us</a></div>
+<div class="actions" style="margin-bottom:44px"><button class="btn" id="pdf">Download PDF report</button><a href="contact.html?202612241230">Review these results with us</a></div>
 <div class="block"><h2 id="costTitle"></h2><div id="cmp" style="max-width:820px;margin:20px 0 12px"></div><p id="range"></p></div>
 <div class="block"><h2 id="dayTitle"></h2><p id="dayText" style="max-width:46em"></p><label style="max-width:240px;margin-bottom:22px">Month<select id="month"></select></label><div class="scroll day" id="day"></div></div>
 <div class="block"><h2>Upcoming hours to watch</h2><p>${outlookIntro}</p><p class="fine">${levelKey}</p><div class="plan" id="plan"></div><p class="fine" id="stress" style="margin-top:18px;max-width:52em"></p></div>
 <div class="block"><h2>Your peak demand</h2><p id="peak" style="max-width:46em"></p><p class="fine" id="peakNote" style="max-width:52em;margin:0"></p></div>
 <div class="block" id="meterBlock"><h2>Results by meter</h2><div id="meterTable"></div><p class="fine" id="meterPeaks" style="margin-top:14px"></p></div>
 <div class="block"><h2>Results by month</h2><div id="monthTable"></div></div>
-<div class="block"><h2>About these estimates</h2><p id="caveat" style="max-width:46em"></p><ul id="notes" class="fine"></ul><p><a href="methodology.html?202612231659">Read the methodology</a></p></div>`;
+<div class="block"><h2>About these estimates</h2><p id="caveat" style="max-width:46em"></p><ul id="notes" class="fine"></ul><p><a href="methodology.html?202612241230">Read the methodology</a></p></div>`;
     if ($("view")) { $("view").value = state.view; $("view").onchange = (e) => { state.view = e.target.value === "all" ? "all" : +e.target.value; state.month = null; fill(); }; }
     $("share").value = state.share * 100; $("share").oninput = (e) => { state.share = +e.target.value / 100; fill(); };
     $("month").onchange = (e) => { state.month = e.target.value; fill(); };

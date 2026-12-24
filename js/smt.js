@@ -4,7 +4,7 @@
 // Nothing is stored, logged or put in a web address or email link. Add #smt to a page address to open the popup.
 (() => {
   // The floating button is added here so every page shares one copy. It goes before the footer because smt.css spaces the footer that follows it.
-  document.querySelector("footer")?.insertAdjacentHTML("beforebegin", `<a class="smt-float" data-smt-open href="contact.html?202612231659"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 3h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-6 4V5a2 2 0 0 1 2-2ZM7 8h10M7 12h6"/></svg>Request my usage data</a>`);
+  document.querySelector("footer")?.insertAdjacentHTML("beforebegin", `<a class="smt-float" data-smt-open href="contact.html?202612241230"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 3h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-6 4V5a2 2 0 0 1 2-2ZM7 8h10M7 12h6"/></svg>Request my usage data</a>`);
 
   const config = window.RS && RS.config, openers = document.querySelectorAll("[data-smt-open]");
   if (!config || !openers.length || !window.HTMLDialogElement || !HTMLDialogElement.prototype.showModal) return; // the links still go to the contact page
