@@ -210,6 +210,7 @@ def run(browser):
         expect(primary).to_be_focused()
 
     visit("index.html#smt")
+    expect(at("#smtForm")).to_be_visible()
     page.click("#smtSend")
     expect(at("#smt-name")).to_have_attribute("aria-invalid", "true")
     for key, value in dict(fullName="Example", email="test@example.org", retailProvider="Test",

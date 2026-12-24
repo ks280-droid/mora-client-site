@@ -149,7 +149,7 @@ ${field(`smt-num-${n}`, "meterNumber", "Meter number", 'autocomplete="off" spell
     if (location.hash === "#smt") history.replaceState(null, "", location.pathname + location.search);
     if (opener) { opener.focus({ preventScroll: true }); opener = null; } // Safari doesn't focus a clicked link, so do it here
   }
-  dlg.addEventListener("close", () => { if (!dlg.open) finish(); });
+  dlg.addEventListener("close", () => { if (!dlg.open && body.hasChildNodes()) finish(); });
   addEventListener("pagehide", () => { if (dlg.open && !sending) finish(); });
   const open = () => { if (dlg.open) return; if (!sending) build(); dlg.showModal(); dlg.scrollTop = 0; };
   openers.forEach((a) => {
