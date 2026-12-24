@@ -21,7 +21,8 @@ window.RS = window.RS || {};
     const face = await fonts(/^[\x20-\xff\u2010-\u2026]*$/.test(v.name + v.notes.join("")));
     const logo = await image("img/logo.png"), H = (t) => ({ text: t, style: "h2" });
     const table = (head, rows, widths, foot, left, fontSize = 10) => ({ layout: lines, fontSize, margin: [0, 6, 0, 0], table: { headerRows: 1, dontBreakRows: true, widths, body: [head.map((t, i) => ({ text: t, bold: true, color: C.ink, alignment: i && !left ? "right" : "left" })), ...rows.map((r) => r.map((t, i) => ({ text: t, noWrap: !i, alignment: i && !left ? "right" : "left" }))), ...(foot ? [foot.map((t, i) => ({ text: t, bold: true, color: C.ink, alignment: i && !left ? "right" : "left" }))] : [])] } });
-    const help = { unbreakable: true, margin: [0, v.years ? 5 : 10, 0, 0], table: { widths: ["*"], body: [[{ border: [false, false, false, false], fillColor: "#f1f4f6", margin: [12, 6, 12, 6], stack: [{ text: "Review these results with us", bold: true, color: C.ink, fontSize: 12 }, `${c.name}, ${c.company}: ${c.phone} or ${c.email}`] }]] } };
+    const tight = v.years || v.coverage; // a table or a warning above the charts: smaller charts keep page 1 to one page
+    const help = { unbreakable: true, margin: [0, tight ? 5 : 10, 0, 0], table: { widths: ["*"], body: [[{ border: [false, false, false, false], fillColor: "#f1f4f6", margin: [12, 6, 12, 6], stack: [{ text: "Review these results with us", bold: true, color: C.ink, fontSize: 12 }, `${c.name}, ${c.company}: ${c.phone} or ${c.email}`] }]] } };
     const doc = {
       pageSize: "LETTER", pageMargins: [48, 30, 48, 38], info: { title: `Usage analysis: ${v.name}`, author: "Red Shield Consulting" },
       defaultStyle: { font: "Text", fontSize: 10, color: C.text, lineHeight: 1.05 },
@@ -32,9 +33,10 @@ window.RS = window.RS || {};
         { ...rule(516, C.ink, 1.2), margin: [0, 12, 0, 14] },
         { text: [{ text: v.name, bold: true, color: C.ink }, v.idText ? ` · ${v.idText}` : "", ` · ${v.zoneText}`, ` · ${v.period}`, v.sample ? " · Made-up usage, actual market prices" : ""], margin: [0, 0, 0, 8] },
         { text: v.headline, style: "h1" }, { text: v.detail + " Average price: " + v.averagePrice + ".", margin: [0, 8, 0, 0], fontSize: 10.5 },
+        ...(v.coverage ? [{ margin: [0, 8, 0, 0], table: { widths: ["*"], body: [[{ border: [false, false, false, false], fillColor: "#fbf7ec", margin: [10, 5, 10, 5], text: v.coverage, color: C.ink }]] } }] : []),
         ...(v.years ? [table(v.years.head, v.years.rows, ["*", "auto", "auto", "auto"], v.years.foot)] : []),
-        H(v.costTitle), { ...pic(RS.charts.compare(v.before, v.after, v.usd), v.years ? 365 : 370), margin: [0, 6, 0, 0] }, { text: v.rangeText, margin: [0, 4, 0, 0] },
-        H(v.dayTitle), { text: v.dayText, margin: [0, 0, 0, 8] }, pic(RS.charts.day(v.month), v.years ? 400 : 516),
+        H(v.costTitle), { ...pic(RS.charts.compare(v.before, v.after, v.usd), tight ? 365 : 370), margin: [0, 6, 0, 0] }, { text: v.rangeText, margin: [0, 4, 0, 0] },
+        H(v.dayTitle), { text: v.dayText, margin: [0, 0, 0, 8] }, pic(RS.charts.day(v.month), tight ? 400 : 516),
         help,
         { ...H("Upcoming hours to watch"), pageBreak: "before", margin: [0, 0, 0, 3] },
         { text: v.outlookIntro, fontSize: 9 }, { text: v.levelKey, fontSize: 9, margin: [0, 4, 0, 0] },
@@ -49,5 +51,18 @@ window.RS = window.RS || {};
     };
     return pdfMake.createPdf(doc, null, face, pdfMake.vfs);
   }
-  RS.report = { make };
+  /** The finished PDF file. pdfmake never calls back when its layout fails, so the wait is limited.
+      Rejects on failure, timeout or abort; anything still running is then ignored. */
+  async function blob(v, signal) {
+    let timer, stop, over = false;
+    const ended = new Promise((_, no) => {
+      timer = setTimeout(() => no(new Error("The PDF took too long.")), RS.report.timeout);
+      stop = () => no(new Error("The PDF was cancelled."));
+      if (signal?.aborted) stop(); else signal?.addEventListener("abort", stop);
+    });
+    const work = async () => { const d = await RS.report.make(v); if (!over) return new Promise((ok) => d.getBlob(ok)); };
+    try { return await Promise.race([ended, work()]); }
+    finally { over = true; clearTimeout(timer); signal?.removeEventListener("abort", stop); }
+  }
+  RS.report = { make, blob, timeout: 30000 };
 })();

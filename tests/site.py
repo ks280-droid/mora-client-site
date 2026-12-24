@@ -68,6 +68,8 @@ def run(browser):
     with pymupdf.open(download.value.path(), filetype="pdf") as pdf:
         assert len(pdf) == 2 and "$2,054" in pdf[0].get_text()
         assert "About these estimates" in pdf[1].get_text()
+        assert "full year" not in pdf[0].get_text() and "Incomplete coverage" not in pdf[0].get_text()
+    expect(at("#coverage")).to_have_count(0)
     at("#share").press("ArrowRight")
     expect(at("#top")).to_contain_text("25%")
     page.click("#clear")
@@ -76,6 +78,62 @@ def run(browser):
     def upload(csv):
         page.set_input_files("#file", dict(name="test.csv", mimeType="text/csv", buffer=csv.encode()))
 
+    # One reading a day, at varying quarter hours, touches every date of 2025 but is not a year of data.
+    page.evaluate("""() => { window.sparse = ['date,start_time,kwh'];
+        for (let i = 0; i < 365; i++) {
+            const date = new Date(Date.UTC(2025, 0, 1 + i)).toISOString().slice(0, 10);
+            sparse.push(date + ',18:' + ['00','15','30','45'][i % 4] + ',50');
+        } }""")
+    upload(page.evaluate("sparse.join('\\n')"))
+    page.select_option("#zone", "LZ_NORTH")
+    page.click("#go")
+    expect(at("#coverage")).to_be_visible()
+    expect(at("#coverage")).to_contain_text("34,675 fifteen-minute intervals")
+    expect(at("#top")).not_to_contain_text("a year")
+    expect(at("#top")).not_to_contain_text("full year")
+    expect(at("#years")).to_have_count(0)
+    with page.expect_download() as download:
+        page.click("#pdf")
+    with pymupdf.open(download.value.path(), filetype="pdf") as pdf:
+        text = " ".join(pdf[0].get_text().split())
+        assert len(pdf) == 2, len(pdf)
+        assert "Incomplete coverage: 34,675" in text
+        assert "a year" not in text and "full year" not in text
+
+    # pdfmake gives no callback when its layout fails. The button must recover, and a retry must work.
+    page.evaluate("""() => { window.realMake = RS.report.make; RS.report.timeout = 200;
+        RS.report.make = async () => ({getBlob() {}}); }""")
+    page.click("#pdf")
+    expect(at("#pdfStatus")).to_contain_text("couldn't create the PDF")
+    expect(at("#pdf")).to_be_enabled()
+    expect(at("#pdf")).to_have_text("Download PDF report")
+    page.evaluate("() => { RS.report.make = realMake; RS.report.timeout = 30000; }")
+    with page.expect_download():
+        page.click("#pdf")
+    expect(at("#pdfStatus")).to_be_hidden()
+
+    # Clearing or replacing the file mid-report drops the old PDF, even if its callback arrives late.
+    downloads = []
+    page.on("download", downloads.append)
+    for action in ["clear", "replace"]:
+        page.evaluate("RS.report.make = async () => ({getBlob(done) { window.latePdf = done; }})")
+        page.click("#pdf")
+        page.wait_for_function("!!window.latePdf")
+        if action == "clear":
+            page.click("#clear")
+        else:
+            upload("date,start_time,kwh\n2026-01-01,08:00,2\n2026-01-01,08:15,1")
+        page.evaluate("() => { latePdf(new Blob(['old'])); window.latePdf = null; }")
+        page.wait_for_timeout(200)
+        assert not downloads, action
+        expect(at("#results")).to_be_empty()
+        expect(at("#status")).to_be_empty()
+        page.evaluate("() => { RS.report.make = realMake; }")
+        if action == "clear":
+            page.click("#sample")
+            expect(at("#pdf")).to_be_enabled()
+    page.click("#clear")
+
     upload("date,start_time,kwh\n2026-01-01,12:03,5")
     expect(at("#status")).to_contain_text("15-minute")
     upload("date,start_time,kwh\n2023-12-31,23:45,9999\n2024-01-01,00:00,2\n2024-01-01,00:15,1")
@@ -83,6 +141,16 @@ def run(browser):
     page.click("#go")
     expect(at("#peak")).to_contain_text("8 kW")
     expect(at("#notes")).to_contain_text("outside")
+    page.click("#clear")
+
+    # A fully priced meter must not hide the exclusion of another selected meter.
+    csv = page.evaluate("""() => RS.sample.csv().replace(/^,/gm, '10443720000000001,') +
+        '10443720000000002,01/01/2023,01/02/2023,08:00,08:15,5,A,Consumption'""")
+    upload(csv)
+    page.select_option("#zone", "LZ_NORTH")
+    page.click("#go")
+    expect(at("#coverage")).to_contain_text("no readings we can price")
+    expect(at("#years")).to_have_count(0)
     page.click("#clear")
 
     # Exercise the same two-meter workbook through both supported Excel encodings.

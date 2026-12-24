@@ -142,7 +142,40 @@ def market(rows, cut):
                 year=[year[0], year[-1]], zones=zones)
 
 
-def outlook(raw):
+def risk_tier(peak):
+    return "ELEVATED" if peak >= .1 else "WATCH" if peak >= .02 else "MONITOR" if peak >= .005 else "NORMAL"
+
+
+def validate_months(months):
+    if not isinstance(months, dict) or not months:
+        raise ValueError("Missing MORA history")
+    for month, entry in months.items():
+        if not re.fullmatch(r"[0-9]{4}-(0[1-9]|1[0-2])", month):
+            raise ValueError(f"Invalid MORA month: {month}")
+        values = entry.get("eea") if isinstance(entry, dict) else None
+        if not isinstance(values, list) or len(values) != 24 or not all(
+            type(v) in (int, float) and 0 <= v <= 1 for v in values
+        ):
+            raise ValueError(f"Invalid MORA probabilities: {month}")
+        if entry.get("tier") != risk_tier(max(values)):
+            raise ValueError(f"Incorrect MORA tier: {month}")
+    if sorted(months) != list(map(str, pd.period_range("2024-01", max(months), freq="M"))):
+        raise ValueError("Missing or unexpected MORA month")
+
+
+def check_cover(raw, expected_month):
+    # The date column moves between editions. Only trust the labeled cover row.
+    cover = pd.read_excel(io.BytesIO(raw), sheet_name="Cover", header=None, engine="calamine")
+    dates = []
+    for row in cover.itertuples(index=False, name=None):
+        if any(str(cell).strip().rstrip(":").casefold() == "reporting month" for cell in row):
+            dates.extend(cell.strftime("%Y-%m") for cell in row if isinstance(cell, date) and pd.notna(cell))
+    if dates != [expected_month]:
+        raise ValueError(f"MORA cover mismatch: expected {expected_month}, found {dates}")
+
+
+def outlook(raw, expected_month):
+    check_cover(raw, expected_month)
     # ERCOT embeds the hourly table as an enhanced metafile in the Excel workbook.
     # Read its Unicode text runs in line order. Reject ambiguous or changed formats.
     with zipfile.ZipFile(io.BytesIO(raw)) as book:
@@ -159,6 +192,10 @@ def outlook(raw):
             start = pos + offset
             lines.setdefault(y, []).append((x, data[start:start+count*2].decode("utf-16-le")))
         pos += size
+    headings = " ".join(" ".join(s.split()) for y in sorted(lines)
+                        for _, s in sorted(lines[y])).casefold()
+    if not all(label in headings for label in ("hour ending", "chance of an energy", "emergency alert", "controlled outages")):
+        raise ValueError("Unexpected MORA table headings")
     eea = {}
     for runs in lines.values():
         text = " ".join(value for _, value in sorted(runs))
@@ -173,9 +210,7 @@ def outlook(raw):
         eea[ending] = round(risk / 100, 4)
     if len(eea) != 24:
         raise ValueError("Incomplete MORA table")
-    peak = max(eea.values())
-    tier = "ELEVATED" if peak >= .1 else "WATCH" if peak >= .02 else "MONITOR" if peak >= .005 else "NORMAL"
-    return dict(tier=tier, eea=[eea[i] for i in range(1, 25)])
+    return dict(tier=risk_tier(max(eea.values())), eea=[eea[i] for i in range(1, 25)])
 
 
 def refresh_outlook(months, today):
@@ -186,13 +221,14 @@ def refresh_outlook(months, today):
         month = datetime.strptime(title, "%B %Y").strftime("%Y-%m")
         if month >= today.strftime("%Y-%m"):
             latest[month] = max(latest.get(month, ""), url)
-    if not latest:
+    if today.strftime("%Y-%m") not in latest:
         raise ValueError("No current MORA workbooks found")
+    updated = months.copy()
     for key, url in sorted(latest.items()):
         print("Checking", key, url, flush=True)
-        months[key] = outlook(fetch(url))
-    if any(str(m) not in months for m in pd.period_range("2024-01", max(months), freq="M")):
-        raise ValueError("Missing MORA month")
+        updated[key] = outlook(fetch(url), key)
+    validate_months(updated)
+    months.update(updated)
 
 
 def main():

@@ -1,0 +1,103 @@
+name: Website checks and deployment
+
+on:
+  pull_request:
+  push:
+    branches: [main, "release/**"]
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      refresh:
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      revision: ${{ steps.package.outputs.revision }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7.1.0
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: "24"
+      - name: Install test dependencies
+        run: python -m pip install pandas==3.1.2 python-calamine==0.11.0 playwright==1.66.1 pymupdf==2.3
+      - name: Download and validate ERCOT workbooks
+        if: inputs.refresh
+        run: python -u scripts/refresh.py
+      - name: Check market data and refresh safeguards
+        run: python -m unittest discover -s tests -p 'test_*.py'
+      - name: Check calculations and local intake tests
+        run: node --test tests/*.test.mjs server/*.test.mjs
+      - name: Check pages, forms and PDF reports in Chrome
+        run: python tests/site.py
+      - name: Stage tested public files
+        id: package
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        run: |
+          mkdir _site
+          cp -R *.html robots.txt css data img js vendor _site/
+          echo "revision=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-pages-artifact@v5.0.1
+        if: steps.package.outcome == 'success'
+      - uses: actions/upload-artifact@v7
+        if: inputs.refresh
+        with:
+          name: validated-data
+          path: data/
+          retention-days: 1
+
+  deploy:
+    needs: checks
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency:
+      group: production-pages
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - name: Skip superseded builds
+        id: head
+        env:
+          TESTED: ${{ needs.checks.outputs.revision }}
+        run: |
+          git fetch origin main
+          if [[ "$(git rev-parse origin/main)" == "$TESTED" ]]; then
+            echo "current=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/download-artifact@v8
+        if: inputs.refresh && steps.head.outputs.current == 'true'
+        with:
+          name: validated-data
+          path: data/
+      - name: Save validated weekly snapshot
+        if: inputs.refresh && steps.head.outputs.current == 'true'
+        run: |
+          git add data/market.json data/risk.json data/prices/*.json
+          if ! git diff --cached --quiet; then
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git commit -m 'Refresh ERCOT zone prices and grid outlook'
+            git push origin HEAD:main
+          fi
+      - uses: actions/deploy-pages@v5.0.1
+        id: pages
+        if: steps.head.outputs.current == 'true'

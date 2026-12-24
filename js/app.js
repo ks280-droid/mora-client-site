@@ -13,7 +13,7 @@
   const mixedDates = (ms) => ms.some((m) => m.first !== ms[0].first || m.last !== ms[0].last);
 
   /** Any change to the file, meters or zone: drop the old results and any analysis still running. */
-  function changed() { state.job++; state.results = state.all = null; $("results").replaceChildren(); $("results").hidden = true; $("go").disabled = false; status(""); return state.job; }
+  function changed() { state.job++; state.pdf?.abort(); state.pdf = null; state.results = state.all = null; $("results").replaceChildren(); $("results").hidden = true; $("go").disabled = false; status(""); return state.job; }
   function open(meters, more) {
     let k = 4; const ids = meters.map((m) => m.id).filter(Boolean); // enough last digits to tell the meters apart
     while (k < 12 && new Set(ids.map((x) => x.slice(-k))).size < new Set(ids).size) k++;
@@ -93,6 +93,16 @@ ${many ? `<fieldset class="meters"><legend>This file has ${ms.length} meters. Ti
   /** 13:00 -> "1:00 to 1:15 p.m." */
   const span = (wall) => { const t = (w) => { const m = ((w % 1440) + 1440) % 1440, h = Math.floor(m / 60); return [`${h % 12 || 12}:${String(m % 60).padStart(2, "0")}`, h < 12 ? "a.m." : "p.m."]; }, [a, x] = t(wall), [b, y] = t(wall + 15); return `${a}${x === y ? "" : " " + x} to ${b} ${y}`; };
 
+  /** Says why there is no yearly figure, or "" when the readings support one. */
+  function coverageText(list, why, dropped) {
+    const missing = list.reduce((a, r) => a + (r.coverage?.missing || 0), 0), out = [];
+    if (why.includes("gaps")) out.push(`${num(missing)} fifteen-minute ${missing === 1 ? "interval has" : "intervals have"} no matched reading and price, counting full days from midnight to midnight.`);
+    if (why.includes("short")) out.push(list.length > 1 ? "At least one meter covers less than 12 full months." : "The readings cover less than 12 full months.");
+    if (why.includes("dates")) out.push("The meters cover different dates.");
+    if (dropped) out.push("At least one ticked meter has no readings we can price.");
+    return out.length ? `Incomplete coverage: ${out.join(" ")} Savings cover only the matched readings. We can’t estimate annual savings.` : "";
+  }
+
   /** All the words and numbers for the current view, used by both the page and the PDF. */
   function viewModel() {
     const many = state.view === "all", list = many ? state.results : [state.results.find((r) => r.meter.key === state.view)], r = many ? state.all : list[0], t = r.total, p = state.share, pct = Math.round(p * 100) + "%";
@@ -104,18 +114,19 @@ ${many ? `<fieldset class="meters"><legend>This file has ${ms.length} meters. Ti
     const best = r.months.reduce((a, b) => (b.saved > a.saved ? b : a)), month = r.months.find((m) => m.month === state.month) || best;
     const mean = (f) => { const a = month.px.filter((_, i) => month.n[i] && f(i + 1)); return a.length ? a.reduce((x, y) => x + y, 0) / a.length : null; }, rp = mean((h) => month.risk.includes(h)), op = mean((h) => !month.risk.includes(h));
     const plan = S.outlook(state.risk.months, new Date(), r).map((o) => o.tier ? { ...o, name: monthName(o.month), level: LEVEL[o.tier][0], todo: o.flags.length ? LEVEL[o.tier][1] : "ERCOT’s outlook shows no hour above zero. No change to operations.", avoid: o.flags.length ? cap(Ch.windows(o.flags)) : "No hours above zero", chance: o.flags.length ? `${(o.peak * 100).toFixed(2)}%, ${Ch.windows([o.peakHe])}` : "0% in every hour" } : { ...o, name: monthName(o.month), level: "Not out yet", todo: "ERCOT publishes each outlook about two months ahead.", avoid: "", chance: "" });
-    const annual = S.yearly(list), share = (a, b) => (b > 0 ? `${((100 * a) / b).toFixed(1)}%` : "–"), md = (iso) => dateText(iso).split(",")[0], years = [...new Set(r.months.map((m) => m.month.slice(0, 4)))].map((y) => {
+    const coverage = coverageText(list, S.shortfalls(list), (many || state.results.length === 1) && state.left.length > 0), annual = coverage ? null : S.yearly(list), share = (a, b) => (b > 0 ? `${((100 * a) / b).toFixed(1)}%` : "–"), md = (iso) => dateText(iso).split(",")[0], years = [...new Set(r.months.map((m) => m.month.slice(0, 4)))].map((y) => {
       const ms = r.months.filter((m) => m.month.startsWith(y)), cost = ms.reduce((a, m) => a + m.cost, 0), save = ms.reduce((a, m) => a + m.saved, 0) * p, a = from > `${y}-01-01` ? from : `${y}-01-01`, b = to < `${y}-12-31` ? to : `${y}-12-31`;
       return [a.endsWith("-01-01") && b.endsWith("-12-31") ? `${y}, full year` : `${y}, ${md(a)} to ${md(b)}`, usd(cost), usd(save), share(save, cost)];
     });
     const worst = plan.filter((o) => o.stress > 0).sort((a, b) => b.stress - a.stress)[0], gain = saved >= 1;
+    const gapNote = (n) => coverage && / missing between the first and last date/.test(n.text); // the coverage warning already counts these
     const outside = r.noPrice ? [`${num(r.noPrice)} readings are outside the dates we have prices for (January 2024 to ${dateText(state.risk.prices_through)}) and are not included.`] : [];
     const averagePrice = perMwh(t.cost, t.kwh);
     return {
-      averagePrice, outlookIntro, levelKey, many, r, pct, usd, before, after: before - saved, month, plan,
+      coverage, averagePrice, outlookIntro, levelKey, many, r, pct, usd, before, after: before - saved, month, plan,
       name: state.name, idText: state.sample ? "" : many ? `${list.length} meters` : meters[0].label, sample: state.sample, zoneText: zoneName(state.zone) + " load zone", period: `${dateText(from)} to ${dateText(to)}`,
       made: `Prepared ${new Date().toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })}`,
-      headline: t.kwh <= 0 ? "There was no usage in this period" : gain ? `Moving ${pct} of your high-risk-hour usage could have saved about ${annual ? `${usd(annual.saved * p)} a year` : usd(saved)}` : `Shifting usage out of the high-risk hours would not have reduced cost in this period`,
+      headline: t.kwh <= 0 ? "There was no usage in this period" : gain ? `Moving ${pct} of your high-risk-hour usage could have saved about ${annual ? `${usd(annual.saved * p)} a year` : `${usd(saved)} across the readings analyzed`}` : `Shifting usage out of the high-risk hours would not have reduced cost in this period`,
       detail: `${gain && annual && usd(saved) !== usd(annual.saved * p) ? `The total from ${dateText(from)} to ${dateText(to)} is ${usd(saved)}. ` : ""}${gain && t.cost > 0 ? `That’s ${((100 * saved) / t.cost).toFixed(1)}% of your energy cost at ERCOT real-time prices. ` : ""}High-risk hours were ${part(t.riskKwh, t.kwh)}% of your usage but ${part(t.riskCost, t.cost)}% of your energy cost.`,
       summary: [["Usage", `${num(t.kwh)} kWh`], ["Energy cost at market prices", usd(t.cost)], ["Average price", averagePrice], ["Energy cost in high-risk hours", usd(t.riskCost)], [`Estimated savings, ${pct} shifted`, usd(saved)], ["Peak demand", top ? Ch.load(top.kw) : "Not available"]],
       costTitle: "What the moved usage would have cost",
@@ -133,8 +144,25 @@ ${many ? `<fieldset class="meters"><legend>This file has ${ms.length} meters. Ti
       table: { head: ["Month", "High-risk hours", "Usage, kWh", "Energy cost", "Cost in high-risk hours", "Estimated savings", "Peak demand"], rows: r.months.map((m) => [monthName(m.month), m.risk.length ? cap(Ch.windows(m.risk)) : "None", num(m.kwh), usd(m.cost), usd(m.riskCost), usd(m.saved * p), r.peak.months[m.month] ? Ch.load(r.peak.months[m.month].kw) : "–"]), foot: ["Total", "", num(t.kwh), usd(t.cost), usd(t.riskCost), usd(saved), top ? Ch.load(top.kw) : "–"] },
       method: ["Each 15-minute reading is multiplied by ERCOT's real-time price for the same interval and load zone.", "High-risk hours are the highest-probability hours in ERCOT's Monthly Outlook for Resource Adequacy, up to three per month.", `${pct} of each reading in those hours is spread equally over that day's 12 cheapest 15-minute intervals within six hours.`, "The savings are the difference in cost. The cheapest intervals are known only afterwards, so actual results will differ."],
       caveat: "These figures are based on past usage and prices and are not a guarantee. They assume you pay the ERCOT real-time price, and they exclude delivery, demand and supplier charges. Moving usage can raise your peak demand and the charges tied to it.",
-      notes: [...new Set([...outside, ...state.left, ...(many && mixedDates(meters) ? ["The meters cover different dates. Totals add up whatever each meter has."] : []), ...meters.flatMap((m) => m.notes.map((n) => (many && !n.whole ? `${m.label}: ` : "") + n.text))])],
+      notes: [...new Set([...outside, ...state.left, ...(many && mixedDates(meters) ? ["The meters cover different dates. Totals add up whatever each meter has."] : []), ...meters.flatMap((m) => m.notes.filter((n) => !gapNote(n)).map((n) => (many && !n.whole ? `${m.label}: ` : "") + n.text))])],
     };
+  }
+
+  /** Clearing or replacing the file aborts this, and a late result is never saved or shown. */
+  async function downloadPdf() {
+    const job = state.job, b = $("pdf"), note = $("pdfStatus"), pdf = (state.pdf = new AbortController());
+    b.disabled = true; b.textContent = "Preparing your report…"; note.hidden = true; note.replaceChildren();
+    try {
+      const v = viewModel(), name = `Usage analysis - ${v.name.replace(/[^\w -]+/g, "").trim() || "property"}${v.many || state.results.length < 2 ? "" : " - " + v.idText}.pdf`;
+      const file = await RS.report.blob(v, pdf.signal);
+      if (job === state.job) save(file, name);
+    } catch (e) {
+      if (job !== state.job) return;
+      console.warn(e); note.innerHTML = '<div class="msg err">We couldn\'t create the PDF. Please try again.</div>'; note.hidden = false;
+    } finally {
+      if (state.pdf === pdf) state.pdf = null;
+      if (job === state.job) { b.disabled = false; b.textContent = "Download PDF report"; }
+    }
   }
 
   function render(jump) {
@@ -142,7 +170,7 @@ ${many ? `<fieldset class="meters"><legend>This file has ${ms.length} meters. Ti
     box.innerHTML = `<div id="top"></div>
 <div class="tools">${state.results.length > 1 ? `<label>Show<select id="view"><option value="all">Whole property</option>${state.results.map((r) => `<option value="${r.meter.key}">${esc(r.meter.label)}</option>`).join("")}</select></label>` : ""}
 <label>How much of your high-risk-hour usage could you move? <span id="pct"></span><input type="range" id="share" min="5" max="50" step="5"></label></div>
-<div class="actions" style="margin-bottom:44px"><button class="btn" id="pdf">Download PDF report</button><a href="contact.html?202612241230">Review these results with us</a></div>
+<div class="actions" style="margin-bottom:44px"><button class="btn" id="pdf">Download PDF report</button><a href="contact.html?202612241230">Review these results with us</a></div><div id="pdfStatus" role="status" style="margin:-20px 0 44px" hidden></div>
 <div class="block"><h2 id="costTitle"></h2><div id="cmp" style="max-width:820px;margin:20px 0 12px"></div><p id="range"></p></div>
 <div class="block"><h2 id="dayTitle"></h2><p id="dayText" style="max-width:46em"></p><label style="max-width:240px;margin-bottom:22px">Month<select id="month"></select></label><div class="scroll day" id="day"></div></div>
 <div class="block"><h2>Upcoming hours to watch</h2><p>${outlookIntro}</p><p class="fine">${levelKey}</p><div class="plan" id="plan"></div><p class="fine" id="stress" style="margin-top:18px;max-width:52em"></p></div>
@@ -153,13 +181,13 @@ ${many ? `<fieldset class="meters"><legend>This file has ${ms.length} meters. Ti
     if ($("view")) { $("view").value = state.view; $("view").onchange = (e) => { state.view = e.target.value === "all" ? "all" : +e.target.value; state.month = null; fill(); }; }
     $("share").value = state.share * 100; $("share").oninput = (e) => { state.share = +e.target.value / 100; fill(); };
     $("month").onchange = (e) => { state.month = e.target.value; fill(); };
-    $("pdf").onclick = async () => { const b = $("pdf"); b.disabled = true; b.textContent = "Preparing your report…"; try { const v = viewModel(), d = await RS.report.make(v); await new Promise((ok, no) => { try { d.getBlob((x) => { save(x, `Usage analysis - ${v.name.replace(/[^\w -]+/g, "").trim() || "property"}${v.many || state.results.length < 2 ? "" : " - " + v.idText}.pdf`); ok(); }); } catch (e) { no(e); } }); } catch (e) { console.warn(e); status("We couldn't create the PDF. Please try again.", true); } b.disabled = false; b.textContent = "Download PDF report"; };
+    $("pdf").onclick = downloadPdf;
     fill();
     if (jump) { box.focus({ preventScroll: true }); box.scrollIntoView(); }
   }
   function fill() {
     const v = viewModel();
-    $("top").innerHTML = `<p class="fine" style="margin:0"><strong>${esc(v.name)}</strong> · ${v.idText ? esc(v.idText) + " · " : ""}${v.zoneText} · ${v.period}${v.sample ? " · Made-up usage, actual market prices" : ""}</p><div class="result"><div><p class="verdict">${esc(v.headline).replace(/(\$[\d,]+)/, "<b>$1</b>")}</p><p class="lead">${v.detail}</p>${v.years ? `<div id="years">${tbl(v.years)}</div>` : ""}</div><table class="sumtab"><tbody>${v.summary.map(([a, b]) => `<tr><th scope="row">${a}</th><td>${b}</td></tr>`).join("")}</tbody></table></div>`;
+    $("top").innerHTML = `<p class="fine" style="margin:0"><strong>${esc(v.name)}</strong> · ${v.idText ? esc(v.idText) + " · " : ""}${v.zoneText} · ${v.period}${v.sample ? " · Made-up usage, actual market prices" : ""}</p><div class="result"><div><p class="verdict">${esc(v.headline).replace(/(\$[\d,]+)/, "<b>$1</b>")}</p><p class="lead">${v.detail}</p>${v.coverage ? `<div class="msg" id="coverage">${esc(v.coverage)}</div>` : ""}${v.years ? `<div id="years">${tbl(v.years)}</div>` : ""}</div><table class="sumtab"><tbody>${v.summary.map(([a, b]) => `<tr><th scope="row">${a}</th><td>${b}</td></tr>`).join("")}</tbody></table></div>`;
     $("pct").textContent = v.pct; $("costTitle").textContent = v.costTitle; $("cmp").innerHTML = [["During high-risk hours", v.before, Ch.C.risk], ["At cheaper times the same day", v.after, Ch.C.blue]].map(([t, n, c]) => `<div class="cmp"><span>${t}</span><div><i style="width:${Math.max(0.5, (74 * Math.max(0, n)) / Math.max(v.before, v.after, 1))}%;background:${c}"></i><b>${usd(n)}</b></div></div>`).join(""); $("range").textContent = v.rangeText;
     $("month").innerHTML = v.r.months.map((m) => `<option value="${m.month}"${m === v.month ? " selected" : ""}>${monthName(m.month)}</option>`).join("");
     $("dayTitle").textContent = v.dayTitle; $("dayText").textContent = v.dayText; const d = $("day"); d.innerHTML = Ch.day(v.month); if (d.scrollWidth > d.clientWidth && v.month.risk.length) d.scrollLeft = (d.scrollWidth * (v.month.risk[v.month.risk.length - 1] + 2)) / 24 - d.clientWidth; // on a phone, open on the high-risk hours

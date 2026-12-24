@@ -58,7 +58,7 @@ window.RS = window.RS || {};
     }
     const list = Object.values(by).sort((a, b) => (a.month < b.month ? -1 : 1));
     for (const m of list) { m.days = m.days.size; m.kw = m.kw.map((v, i) => (m.n[i] ? v / m.n[i] : 0)); m.px = m.px.map((v, i) => (m.n[i] ? v / m.n[i] : 0)); }
-    return { months: list, fixed, noPrice, total: sum(list), readings };
+    return { months: list, fixed, noPrice, total: sum(list), readings, coverage: cover(readings) };
   }
   const sum = (list) => list.reduce((t, m) => { for (const k of ["kwh", "cost", "riskKwh", "riskCost", "saved"]) t[k] += m[k]; return t; }, { kwh: 0, cost: 0, riskKwh: 0, riskCost: 0, saved: 0 });
 
@@ -76,15 +76,35 @@ window.RS = window.RS || {};
     return { months: list, total: sum(list), noPrice: results.reduce((a, r) => a + r.noPrice, 0), fixed: Object.fromEntries(FIXED.map((h) => [h, results.reduce((a, r) => a + r.fixed[h], 0)])) };
   }
 
-  /** Average cost and saving per 365 days, each meter by its own days. Null unless every meter has a full year with
-      all 12 calendar months: scaling up part of a year would ignore the seasons. */
+  /** Whole Central dates spanned by the priced readings, and how many quarter hours are absent from them.
+      Clock-change days have 92 or 100 quarter hours, so days are measured in UTC. */
+  function cover(readings) {
+    if (!readings.length) return null;
+    const seen = new Set(readings.map((r) => r.utc)), midnight = (w) => w - (((w % 1440) + 1440) % 1440);
+    let lo = Infinity, hi = -Infinity;
+    for (const r of readings) { lo = Math.min(lo, r.wall); hi = Math.max(hi, r.wall); }
+    const from = midnight(lo), to = midnight(hi) + 1440; // to is not included
+    let missing = 0;
+    for (let u = RS.parse.toUtc(from, false).utc, end = RS.parse.toUtc(to, false).utc; u < end; u += 15) if (!seen.has(u)) missing++;
+    const d = new Date(from * 60000), year = Date.UTC(d.getUTCFullYear() + 1, d.getUTCMonth(), d.getUTCDate()) / 60000;
+    return { from, to, missing, days: (to - from) / 1440, fullYear: to >= year };
+  }
+
+  /** Why the readings can't support a yearly figure: "gaps", "short" or "dates". Empty when every meter has
+      complete, priced readings for the same dates, covering at least 12 full months. */
+  function shortfalls(results) {
+    const c = results.map((r) => r.coverage), out = [];
+    if (!c.length || c.some((x) => !x || x.missing)) out.push("gaps");
+    if (c.some((x) => x && !x.fullYear)) out.push("short");
+    if (c.some((x) => x && c[0] && (x.from !== c[0].from || x.to !== c[0].to))) out.push("dates");
+    return out;
+  }
+
+  /** Average cost and saving per 365 days. Null unless the readings are complete: see shortfalls. */
   function yearly(results) {
+    if (shortfalls(results).length) return null;
     const out = { cost: 0, saved: 0 };
-    for (const r of results) {
-      const days = r.months.reduce((a, m) => a + m.days, 0);
-      if (days < 365 || new Set(r.months.map((m) => m.month.slice(5))).size < 12) return null;
-      for (const k in out) out[k] += (r.total[k] * 365) / days;
-    }
+    for (const r of results) for (const k in out) out[k] += (r.total[k] * 365) / r.coverage.days;
     return out;
   }
 
@@ -117,5 +137,5 @@ window.RS = window.RS || {};
     }
     return out;
   }
-  RS.savings = { risk, prices, analyse, combine, peaks, yearly, outlook, topHours, FIXED };
+  RS.savings = { risk, prices, analyse, combine, peaks, shortfalls, yearly, outlook, topHours, FIXED };
 })();
