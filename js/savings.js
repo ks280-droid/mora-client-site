@@ -1,7 +1,7 @@
 // ERCOT interval pricing, savings and demand calculations.
 window.RS = window.RS || {};
 (() => {
-  const TOP_HOURS = 3, WINDOW = 360, FLAG = 0.01, CAP = 5000, SPREAD = 12, FIXED = [11, 14]; // SPREAD: 15-minute intervals the moved load is shared over. FIXED: first hour of each three-hour block
+  const TOP_HOURS = 3, WINDOW = 360, CAP = 5000, SPREAD = 12, FIXED = [11, 14]; // SPREAD: 15-minute intervals the moved load is shared over. FIXED: first hour of each three-hour block
   const cache = {};
   const get = (u) => cache[u] || (cache[u] = fetch(u).then((r) => { if (!r.ok) throw new Error(u + " " + r.status); return r.json(); }).catch((e) => { delete cache[u]; throw e; }));
   const risk = () => get("data/risk.json");
@@ -13,7 +13,8 @@ window.RS = window.RS || {};
     return (u) => { for (const f of files) { const i = (u - f.start) / 15; if (i >= 0 && i < f.p.length) return f.p[i] == null ? null : f.p[i] / 100; } return null; };
   }
 
-  /** The month's riskiest hours: up to three hour-endings with the highest emergency chance above zero. */
+  /** The month's riskiest hours: up to three hour-endings with the highest emergency chance above zero.
+      Ties go to the earlier hour. Used for past months and the outlook alike. */
   const topHours = (eea) => eea.map((v, i) => [v, i + 1]).filter((x) => x[0] > 0).sort((a, b) => b[0] - a[0] || a[1] - b[1]).slice(0, TOP_HOURS).map((x) => x[1]).sort((a, b) => a - b);
 
   /** Everything is worked out for moving 100% of risk-hour usage; the page multiplies by the chosen share. */
@@ -107,7 +108,7 @@ window.RS = window.RS || {};
     for (let i = 0; i < 3; i++) {
       const d = new Date(y, m + i, 1), key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`, r = months[key];
       if (!r) { out.push({ month: key }); continue; }
-      const peak = Math.max(...r.eea), flags = r.eea.map((v, j) => (v >= FLAG ? j + 1 : 0)).filter(Boolean), o = { month: key, tier: r.tier, peak, peakHe: r.eea.indexOf(peak) + 1, flags };
+      const peak = Math.max(...r.eea), flags = topHours(r.eea), o = { month: key, tier: r.tier, peak, peakHe: r.eea.indexOf(peak) + 1, flags };
       if (result && result.months.length) {
         const same = result.months.filter((x) => x.month.slice(5) === key.slice(5)).pop(), use = same || result.months[result.months.length - 1];
         o.loadMonth = use.month; o.stress = flags.reduce((a, h) => a + (use.kw[h - 1] / 1000) * CAP, 0);

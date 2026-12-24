@@ -87,8 +87,8 @@ ${many ? `<fieldset class="meters"><legend>This file has ${ms.length} meters. Ti
     finally { if (job === state.job) $("go").disabled = false; }
   }
 
-  const outlookIntro = "Based on ERCOT’s outlook for each month’s highest-demand day. Depending on your operation, you may be able to adjust mornings, evenings or both.", levelKey = "Monitor: 0.5% to 2% chance. Watch: 2% to 10%. Elevated: 10% or more.";
-  const LEVEL = { NORMAL: ["Normal", "No change to operations."], MONITOR: ["Monitor", "Make sure your plan for reducing usage is up to date."], WATCH: ["Watch", "Run flexible equipment outside these hours where you can."], ELEVATED: ["Elevated", "Prepare your full plan for reducing usage."] };
+  const outlookIntro = "We show up to three hours with the highest grid emergency risk above zero on each month’s forecast peak day.", levelKey = "Normal below 0.5% · Monitor 0.5% to under 2% · Watch 2% to under 10% · Elevated 10% or more";
+  const LEVEL = { NORMAL: ["Normal", "The chance is low, even in the highest-ranked hours. No change to operations."], MONITOR: ["Monitor", "Make sure your plan for reducing usage is up to date."], WATCH: ["Watch", "Run flexible equipment outside these hours where you can."], ELEVATED: ["Elevated", "Prepare your full plan for reducing usage."] };
 
   /** 13:00 -> "1:00 to 1:15 p.m." */
   const span = (wall) => { const t = (w) => { const m = ((w % 1440) + 1440) % 1440, h = Math.floor(m / 60); return [`${h % 12 || 12}:${String(m % 60).padStart(2, "0")}`, h < 12 ? "a.m." : "p.m."]; }, [a, x] = t(wall), [b, y] = t(wall + 15); return `${a}${x === y ? "" : " " + x} to ${b} ${y}`; };
@@ -103,7 +103,7 @@ ${many ? `<fieldset class="meters"><legend>This file has ${ms.length} meters. Ti
     const to = P.wallDate(Math.max(...list.map(x => x.readings.at(-1).wall)));
     const best = r.months.reduce((a, b) => (b.saved > a.saved ? b : a)), month = r.months.find((m) => m.month === state.month) || best;
     const mean = (f) => { const a = month.px.filter((_, i) => month.n[i] && f(i + 1)); return a.length ? a.reduce((x, y) => x + y, 0) / a.length : null; }, rp = mean((h) => month.risk.includes(h)), op = mean((h) => !month.risk.includes(h));
-    const plan = S.outlook(state.risk.months, new Date(), r).map((o) => o.tier ? { ...o, name: monthName(o.month), level: LEVEL[o.tier][0], todo: LEVEL[o.tier][1], avoid: o.flags.length ? cap(Ch.windows(o.flags)) : "None at 1% or more", chance: `${(o.peak * 100).toFixed(2)}%, ${Ch.windows([o.peakHe])}` } : { ...o, name: monthName(o.month), level: "Not out yet", todo: "ERCOT publishes each outlook about two months ahead.", avoid: "", chance: "" });
+    const plan = S.outlook(state.risk.months, new Date(), r).map((o) => o.tier ? { ...o, name: monthName(o.month), level: LEVEL[o.tier][0], todo: o.flags.length ? LEVEL[o.tier][1] : "ERCOT’s outlook shows no hour above zero. No change to operations.", avoid: o.flags.length ? cap(Ch.windows(o.flags)) : "No hours above zero", chance: o.flags.length ? `${(o.peak * 100).toFixed(2)}%, ${Ch.windows([o.peakHe])}` : "0% in every hour" } : { ...o, name: monthName(o.month), level: "Not out yet", todo: "ERCOT publishes each outlook about two months ahead.", avoid: "", chance: "" });
     const annual = S.yearly(list), share = (a, b) => (b > 0 ? `${((100 * a) / b).toFixed(1)}%` : "–"), md = (iso) => dateText(iso).split(",")[0], years = [...new Set(r.months.map((m) => m.month.slice(0, 4)))].map((y) => {
       const ms = r.months.filter((m) => m.month.startsWith(y)), cost = ms.reduce((a, m) => a + m.cost, 0), save = ms.reduce((a, m) => a + m.saved, 0) * p, a = from > `${y}-01-01` ? from : `${y}-01-01`, b = to < `${y}-12-31` ? to : `${y}-12-31`;
       return [a.endsWith("-01-01") && b.endsWith("-12-31") ? `${y}, full year` : `${y}, ${md(a)} to ${md(b)}`, usd(cost), usd(save), share(save, cost)];

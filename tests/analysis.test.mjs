@@ -29,6 +29,27 @@ test('sample matches the reviewed report, with both fixed windows in order', () 
   assert.equal(Math.round(S.peaks([m]).top.kw), 462);
 });
 
+test('history, advice and stress cost use the same three highest positive hours', () => {
+  const meter = read(sample.csv('2026-01-01','2026-01-02'));
+  for (const [values, expected] of [
+    [[.02, .03, .02, .04, .01], [1, 2, 4]],
+    [[0, .001, .009, .002, .003], [3, 4, 5]],
+    [[0, .001, 0, .02], [2, 4]],
+    [[], []],
+  ]) {
+    const eea = Array(24).fill(0);
+    eea.splice(0, values.length, ...values);
+    const months = {'2026-01': {eea, tier: 'MONITOR'}};
+    const result = S.analyse(meter, () => 40, months);
+    const [plan, missing] = S.outlook(months, new Date(2026, 0, 1), result);
+    assert.deepEqual(result.months[0].risk, expected);
+    assert.deepEqual(plan.flags, expected);
+    const cost = expected.reduce((sum, hour) => sum + result.months[0].kw[hour - 1] * 5, 0);
+    assert.ok(Math.abs(plan.stress - cost) < 1e-8);
+    assert.deepEqual(missing, {month: '2026-02'});
+  }
+});
+
 test('Central clock changes preserve all actual quarter hours', () => {
   for (const [start,end,count] of [['2026-03-08','2026-03-09',92],['2026-11-01','2026-11-02',100]]) {
     const {readings} = read(sample.csv(start,end));

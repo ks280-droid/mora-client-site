@@ -17,8 +17,8 @@
     // the same hours as "Upcoming hours to watch" on the usage analysis page
     const watch = S.outlook(r.months, t, null).filter((o) => o.tier), parts = PARTS.filter(([, a, b]) => watch.some((o) => o.flags.some((h) => h >= a && h <= b))).map((x) => x[0]), names = (a) => (a.length > 1 ? a.slice(0, -1).join(", ") + " and " + a[a.length - 1] : a[0]);
     const when = season(watch) ? `this ${season(watch)}` : "in the coming months";
-    const title = !watch.length ? `ERCOT’s latest published outlook, ${range(ahead)}` : parts.length ? `Hours to watch ${when}: ${names(parts.map((p) => (p === "overnight" ? p : p + "s")))}` : `No hours at 1% or more ${when}`;
-    $("heatHours").innerHTML = watch.map((o) => `<li><strong>${MN[+o.month.slice(5) - 1]}:</strong> ${o.flags.length ? Ch.windows(o.flags) : "none at 1% or more"}</li>`).join("");
+    const title = !watch.length ? `ERCOT’s latest published outlook, ${range(ahead)}` : parts.length ? `Hours to watch ${when}: ${names(parts.map((p) => (p === "overnight" ? p : p + "s")))}` : `No hours above zero in ERCOT’s outlook ${when}`;
+    $("heatHours").innerHTML = watch.map((o) => `<li><strong>${MN[+o.month.slice(5) - 1]}:</strong> ${o.flags.length ? Ch.windows(o.flags) : "no hours above zero"}</li>`).join("");
     $("heatTip").textContent = `Can’t adjust ${parts.length > 2 ? "them all" : "both"}? Changing just one window may still help.`;
     const draw = () => {
       const next = $("heatSpan").value === "ahead", ms = next ? ahead : all, tops = ms.map(top).filter((x) => x.v > 0), count = {}; for (const x of tops) count[x.h] = (count[x.h] || 0) + 1;
@@ -30,7 +30,7 @@
       $("heatSource").textContent = `Source: ERCOT Monthly Outlook for Resource Adequacy (MORA), ${range(ms)}. Times are Central.`;
       const box = $("heat").querySelector(".scroll"), cell = box.querySelectorAll(".h")[h - 1]; if (box.scrollWidth > box.clientWidth) box.scrollLeft = cell.offsetLeft - box.offsetLeft - 78 - (box.clientWidth - 78) / 2; // on a phone, open on that hour
     };
-    $("heatText").textContent = "ERCOT estimates the chance of a grid emergency for each hour of the month’s highest-demand day. Real-time prices can rise sharply when supply is tight, so index customers may want to plan flexible usage around these hours.";
+    $("heatText").textContent = "ERCOT estimates the chance of a grid emergency for each hour of the month’s highest-demand day. Real-time prices can rise sharply when supply is tight, so index customers may want to plan flexible usage around the highest-ranked hours. We list up to three per month, with the highest chance above zero. Other hours can still carry risk.";
     $("heatSpan").onchange = draw; draw();
     return watch;
   }).catch(() => {
